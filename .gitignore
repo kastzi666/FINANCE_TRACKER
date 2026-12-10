@@ -1,0 +1,38 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# PyInstaller & Inno Setup build outputs
+build/
+dist/
+installer/Output/
+*.exe
+
+# Local databases, backups, logs & migration configs
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.bak
+*.log
+backups/
+logs/
+migration-profile.json
+
+# OS / Editor metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+GEMINI.MD
+GEMINI.md
+domi_fakelon.txt
