@@ -35,7 +35,7 @@ Finance Tracker lets you manage accounts, income, expenses, transfers, internal 
 
 #### Windows (PowerShell)
 ```powershell
-git clone <repository-url>
+git clone https://github.com/kastzi666/FINANCE_TRACKER.git
 cd FINANCE_TRACKER
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -45,7 +45,7 @@ python main.py
 
 #### Linux (Bash)
 ```bash
-git clone <repository-url>
+git clone https://github.com/kastzi666/FINANCE_TRACKER.git
 cd FINANCE_TRACKER
 python3 -m venv .venv
 source .venv/bin/activate
