@@ -44,20 +44,24 @@ def _init_logging() -> Optional[str]:
     return str(path)
 
 
+APP_USER_MODEL_ID = "FinanceTracker.App.1"
+
+
 def _configure_windows_process() -> None:
     """Configure Windows DPI awareness and taskbar AppUserModelID before any Tk window is created.
 
     Setting Per-Monitor DPI Awareness (level 2) upfront ensures the plain-Tk splash screen renders
     sharply without conflicting with CustomTkinter's own DPI initialization. Setting an explicit
-    AppUserModelID ensures Windows groups the taskbar icon under FinanceTracker instead of Python.
+    AppUserModelID (matching the Inno Setup shortcut AppUserModelID) ensures Windows groups the
+    pinned shortcut and active window under a single Finance Tracker taskbar icon.
     """
-    if not sys.platform.startswith("win"):
+    if sys.platform != "win32":
         return
     try:
         import ctypes
         for call in (lambda: ctypes.windll.shcore.SetProcessDpiAwareness(2),
                      lambda: ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-                         "FinanceTracker.App")):
+                         APP_USER_MODEL_ID)):
             try:
                 call()
             except Exception:

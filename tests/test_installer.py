@@ -31,7 +31,7 @@ class InstallerScriptStaticTests(unittest.TestCase):
         lines = _non_comment_lines(raw)
         joined = "\n".join(lines)
 
-        self.assertIn('#define AppVersion "1.0.0"', joined)
+        self.assertIn('#define AppVersion "1.0.1"', joined)
         self.assertRegex(joined, r"AppId=\{\{[0-9A-Fa-f-]{36}\}")
         self.assertIn("PrivilegesRequired=lowest", joined)
         self.assertIn("PrivilegesRequiredOverridesAllowed=dialog", joined)
@@ -76,6 +76,85 @@ class InstallerScriptStaticTests(unittest.TestCase):
         self.assertIn("Inno Setup 6", bat)
         self.assertIn("FinanceTracker.iss", bat)
         self.assertIn("nopause", bat)
+
+    def test_windows_app_user_model_id_matches_main_and_all_iss_shortcuts(self):
+        import main as app_main
+
+        self.assertEqual(app_main.APP_USER_MODEL_ID, "FinanceTracker.App.1")
+        raw = ISS_PATH.read_text(encoding="utf-8")
+        lines = _non_comment_lines(raw)
+        joined = "\n".join(lines)
+        self.assertIn(f'#define AppUserModelId "{app_main.APP_USER_MODEL_ID}"', joined)
+
+        in_icons = False
+        icon_lines = []
+        for line in lines:
+            if line.startswith("[") and line.endswith("]"):
+                in_icons = line.lower() == "[icons]"
+                continue
+            if in_icons:
+                icon_lines.append(line)
+        self.assertGreaterEqual(len(icon_lines), 2)
+        for line in icon_lines:
+            self.assertIn('AppUserModelID: "{#AppUserModelId}"', line)
+
+    def test_pyinstaller_spec_bundles_and_sets_windows_app_ico(self):
+        spec_path = PROJECT_ROOT / "FinanceTracker.spec"
+        spec = spec_path.read_text(encoding="utf-8")
+        self.assertIn('icon="assets/app.ico"', spec)
+        self.assertIn('("assets", "assets")', spec)
+        self.assertTrue((PROJECT_ROOT / "assets" / "app.ico").is_file())
+
+    def test_configure_windows_process_sets_app_user_model_id_safely(self):
+        from unittest.mock import MagicMock, patch
+        import main as app_main
+
+        fake_ctypes = MagicMock()
+        with patch.object(app_main.sys, "platform", "win32"), patch.dict(
+            "sys.modules", {"ctypes": fake_ctypes}
+        ):
+            app_main._configure_windows_process()
+        fake_ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID.assert_called_once_with(
+            app_main.APP_USER_MODEL_ID
+        )
+
+        # Safe no-op on non-Windows platforms
+        fake_ctypes.reset_mock()
+        with patch.object(app_main.sys, "platform", "linux"), patch.dict(
+            "sys.modules", {"ctypes": fake_ctypes}
+        ):
+            app_main._configure_windows_process()
+        fake_ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID.assert_not_called()
+
+    def test_apply_window_icon_sets_app_ico_and_default_on_windows(self):
+        from unittest.mock import MagicMock, patch
+        from view.widgets import utils as widget_utils
+
+        win = MagicMock()
+        win.winfo_exists.return_value = True
+        with patch.object(widget_utils.sys, "platform", "win32"):
+            widget_utils.apply_window_icon(win)
+
+        expected_ico = str(PROJECT_ROOT / "assets" / "app.ico")
+        win.iconbitmap.assert_any_call(expected_ico)
+        win.iconbitmap.assert_any_call(default=expected_ico)
+
+    def test_splash_screen_uses_toolwindow_on_windows_and_cleans_up_root(self):
+        import sys
+        from services.splash import SplashScreen
+
+        try:
+            splash = SplashScreen(min_seconds=0.0)
+        except Exception as error:
+            raise unittest.SkipTest(f"Tk display unavailable: {error}")
+
+        try:
+            self.assertIsNotNone(splash.root)
+            if sys.platform == "win32":
+                self.assertEqual(int(splash.root.attributes("-toolwindow")), 1)
+        finally:
+            splash.destroy()
+        self.assertIsNone(splash.root)
 
 
 if __name__ == "__main__":

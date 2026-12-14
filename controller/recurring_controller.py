@@ -20,10 +20,12 @@ class RecurringController:
         end = parse_date(str(data["end_date"])) if data.get("end_date") else None
         if end and end < start:
             raise ValueError(t("rec.err_end_before_start"))
+        next_due_raw = data.get("next_due_date")
+        next_due = parse_date(str(next_due_raw)) if next_due_raw else start
         normalized = dict(data)
         normalized["start_date"] = start
         normalized["end_date"] = end
-        normalized["next_due_date"] = normalized.get("next_due_date") or start
+        normalized["next_due_date"] = next_due
         if normalized.get("amount") is not None:
             normalized["amount"] = to_cents(normalized["amount"])
         normalized["additional_amount"] = to_cents(normalized.get("additional_amount") or 0)
@@ -70,3 +72,24 @@ class RecurringController:
     @staticmethod
     def next_monthly(start_iso: str, current: date) -> date:
         return next_occurrence(current, date.fromisoformat(start_iso), "monthly")
+
+    @staticmethod
+    def effective_amount_cents(rule: dict, subcategory: Optional[dict] = None) -> Optional[int]:
+        """Compute the effective total amount in cents for a recurring rule, including fixed-price
+        subcategories (`fixed_price_cents * quantity`) and `additional_amount`."""
+        if rule.get("kind") == "income":
+            amount = rule.get("amount")
+            return int(amount) if amount is not None and int(amount) > 0 else None
+        if subcategory is not None and subcategory.get("fixed_price_cents") is not None:
+            qty = int(rule.get("quantity") or 1)
+            primary = int(subcategory["fixed_price_cents"]) * qty
+            additional = int(rule.get("additional_amount") or 0)
+            return primary + additional
+        amount = rule.get("amount")
+        if amount is None:
+            return None
+        primary = int(amount)
+        if primary <= 0:
+            return None
+        additional = int(rule.get("additional_amount") or 0)
+        return primary + additional

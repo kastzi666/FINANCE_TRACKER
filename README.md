@@ -23,7 +23,7 @@ Finance Tracker lets you manage accounts, income, expenses, transfers, internal 
 
 ### Option 1 — Windows Installer (Recommended for Windows users)
 
-1. Download and run **`FinanceTracker-Setup.exe`** (**v1.0.0**).
+1. Download and run **`FinanceTracker-Setup.exe`** (**v1.0.1**).
 2. The installer performs a **per-user installation** by default (no Administrator privileges required) under `%LOCALAPPDATA%\Programs\FinanceTracker` and creates a Start Menu shortcut (plus an optional Desktop shortcut).
 3. Your personal database, backups, logs, and custom wallet icons are stored separately in `%APPDATA%\FinanceTracker\` and are **never modified or deleted** during upgrades or uninstallation.
 
@@ -119,7 +119,7 @@ All monetary values are stored in SQLite as **integer euro cents** to eliminate 
 ## Running Tests & Building Distributables
 
 ### Run the Unit Test Suite
-All **562** passing tests (`0` skipped) run against temporary synthetic SQLite databases and never touch your user data directory:
+All **573** passing tests (`0` skipped) run against temporary synthetic SQLite databases and never touch your user data directory:
 
 ```powershell
 # Windows

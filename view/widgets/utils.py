@@ -58,8 +58,15 @@ def apply_window_icon(win) -> None:
         try:
             if not win.winfo_exists():
                 return
-            if sys.platform.startswith("win"):
-                win.iconbitmap(str(asset_path("app.ico")))
+            if sys.platform == "win32":
+                ico = asset_path("app.ico")
+                if ico.is_file():
+                    ico_str = str(ico)
+                    win.iconbitmap(ico_str)
+                    try:
+                        win.iconbitmap(default=ico_str)
+                    except Exception:
+                        pass
             else:
                 if _linux_icon is None:
                     from PIL import Image, ImageTk

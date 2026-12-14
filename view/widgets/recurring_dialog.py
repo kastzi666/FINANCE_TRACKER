@@ -3,6 +3,7 @@ from datetime import date
 
 import customtkinter as ctk
 
+from controller.common import parse_date
 from services.i18n import t
 from view import theme
 from view.widgets.datepicker import DateEntry
@@ -47,12 +48,14 @@ class RecurringDialog(_Dialog):
         self.frequency_box.grid(row=1, column=1, sticky="w", pady=5)
         ctk.CTkLabel(body, text=t("rec.field_start"), text_color=theme.TEXT_MUTED
                      ).grid(row=2, column=0, sticky="w", padx=(0, 12), pady=5)
-        initial_start = date.fromisoformat(self.rule["start_date"]) if self.rule.get("start_date") else None
+        initial_start = (date.fromisoformat(parse_date(str(self.rule["start_date"])))
+                         if self.rule.get("start_date") else None)
         self.start = DateEntry(body, initial=initial_start, width=120)
         self.start.grid(row=2, column=1, sticky="w", pady=5)
         ctk.CTkLabel(body, text=t("rec.field_end"), text_color=theme.TEXT_MUTED
                      ).grid(row=3, column=0, sticky="w", padx=(0, 12), pady=5)
-        initial_end = date.fromisoformat(self.rule["end_date"]) if self.rule.get("end_date") else None
+        initial_end = (date.fromisoformat(parse_date(str(self.rule["end_date"])))
+                       if self.rule.get("end_date") else None)
         self.end = DateEntry(body, initial=initial_end, width=120, allow_empty=True)
         self.end.grid(row=3, column=1, sticky="w", pady=5)
 
@@ -196,13 +199,19 @@ class RecurringDialog(_Dialog):
             self.expense_amounts.amount.set(self.rule["amount"] / 100)
 
     def _save(self) -> None:
+        self.start.commit()
+        self.end.commit()
         kind = "income" if self.kind_box.get() == self._kind_income_lbl else "expense"
+        start_iso = self.start.iso()
+        end_iso = self.end.iso() if self.end.get() else None
+        existing_next = self.rule.get("next_due_date")
+        next_due_iso = parse_date(str(existing_next)) if existing_next else start_iso
         data = {
             "kind": kind,
             "frequency": "weekly" if self.frequency_box.get() == self._freq_weekly_lbl else "monthly",
-            "start_date": self.start.get(),
-            "end_date": self.end.get() or None,
-            "next_due_date": self.rule.get("next_due_date") or self.start.get(),
+            "start_date": start_iso,
+            "end_date": end_iso,
+            "next_due_date": next_due_iso,
             "wallet_id": self.wallet_picker.get(),
             "comment": self.comment.get().strip(),
             "active": True if not self.rule else bool(self.rule.get("active", True)),

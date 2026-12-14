@@ -445,6 +445,22 @@ def _net_available_cents(wallets: list[dict], balances: dict[str, int],
     return net_c - max(debt_balance_cents, 0)
 
 
+def parse_iso_date(value: str) -> date:
+    """Parse `YYYY-MM-DD`, `DD/MM/YYYY`, or `DD-MM-YYYY` into a `date` object."""
+    text = (value or "").strip()
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    raise ValueError(f"Invalid date: {value!r}")
+
+
+def normalize_iso_date(value: str) -> str:
+    """Normalize `YYYY-MM-DD`, `DD/MM/YYYY`, or `DD-MM-YYYY` into an ISO `YYYY-MM-DD` string."""
+    return parse_iso_date(value).isoformat()
+
+
 def next_occurrence(due: date, start: date, frequency: str) -> date:
     """Advance `due` by one recurrence step (`'weekly'` or `'monthly'` anchored to `start.day`
     with end-of-month clamping, e.g. Jan 31 -> Feb 28/29 -> Mar 31)."""
@@ -542,6 +558,37 @@ class Database:
             for name, declaration in columns.items():
                 if name not in existing:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {declaration}")
+        Database._normalize_recurring_dates(conn)
+
+    @staticmethod
+    def _normalize_recurring_dates(conn: sqlite3.Connection) -> None:
+        """Idempotently normalize legacy DD/MM/YYYY or DD-MM-YYYY dates in `recurring_transactions` to ISO `YYYY-MM-DD`."""
+        rows = conn.execute(
+            "SELECT id, start_date, end_date, next_due_date FROM recurring_transactions"
+        ).fetchall()
+        for row in rows:
+            updates = {}
+            for col in ("start_date", "end_date", "next_due_date"):
+                raw = row[col]
+                if not raw:
+                    continue
+                try:
+                    iso = normalize_iso_date(str(raw))
+                except ValueError:
+                    logger.warning(
+                        "Μη έγκυρη ημερομηνία %s=%r σε επαναλαμβανόμενο κανόνα %s",
+                        col, raw, row["id"],
+                    )
+                    continue
+                if iso != raw:
+                    updates[col] = iso
+            if updates:
+                conn.execute(
+                    "UPDATE recurring_transactions SET "
+                    + ",".join(f"{k}=?" for k in updates)
+                    + " WHERE id=?",
+                    [*updates.values(), row["id"]],
+                )
 
     def _backup_database(self, label: str, keep: int = BACKUP_KEEP,
                          stamp_format: str = "%Y%m%d-%H%M%S") -> Path:
@@ -1856,7 +1903,14 @@ class Database:
                   "source_id","category_id","subcategory_id","amount","quantity",
                   "additional_amount","additional_wallet_id","comment")
         values = {k: data.get(k) for k in fields}
-        values["next_due_date"] = values["next_due_date"] or values["start_date"]
+        values["start_date"] = normalize_iso_date(str(values["start_date"]))
+        values["end_date"] = (
+            normalize_iso_date(str(values["end_date"])) if values.get("end_date") else None
+        )
+        values["next_due_date"] = (
+            normalize_iso_date(str(values["next_due_date"]))
+            if values.get("next_due_date") else values["start_date"]
+        )
         values["active"] = int(values["active"] if values.get("active") is not None else 1)
         values["additional_amount"] = int(values["additional_amount"] or 0)
         with self._conn() as c:
@@ -1875,6 +1929,12 @@ class Database:
         updates = {k: v for k, v in data.items() if k in allowed}
         if not updates:
             raise ValueError(t("db.err_no_changes"))
+        for date_col in ("start_date", "end_date", "next_due_date"):
+            if date_col in updates:
+                if updates[date_col]:
+                    updates[date_col] = normalize_iso_date(str(updates[date_col]))
+                elif date_col == "end_date":
+                    updates[date_col] = None
         updates["active"] = int(updates["active"]) if "active" in updates else updates.get("active")
         with self._conn() as c:
             if c.execute("SELECT 1 FROM recurring_transactions WHERE id=?", (rule_id,)).fetchone() is None:
@@ -1909,12 +1969,12 @@ class Database:
                               "ORDER BY id").fetchall()
             for rule in rules:
                 try:
-                    due = date.fromisoformat(rule["next_due_date"])
-                    start = date.fromisoformat(rule["start_date"])
+                    due = parse_iso_date(rule["next_due_date"])
+                    start = parse_iso_date(rule["start_date"])
+                    end = parse_iso_date(rule["end_date"]) if rule["end_date"] else None
                 except (TypeError, ValueError):
                     logger.warning("Μη έγκυρη ημερομηνία σε επαναλαμβανόμενο κανόνα %s", rule["id"])
                     continue
-                end = date.fromisoformat(rule["end_date"]) if rule["end_date"] else None
                 count = 0
                 while due <= today_obj and count < 366:
                     if end and due > end:
@@ -1985,11 +2045,11 @@ class Database:
         raw_items: list[dict] = []
         for rule in rules:
             try:
-                due = date.fromisoformat(rule["next_due_date"])
-                start = date.fromisoformat(rule["start_date"])
+                due = parse_iso_date(rule["next_due_date"])
+                start = parse_iso_date(rule["start_date"])
+                end = parse_iso_date(rule["end_date"]) if rule["end_date"] else None
             except (TypeError, ValueError):
                 continue
-            end = date.fromisoformat(rule["end_date"]) if rule["end_date"] else None
             wallet = wallets_by_id.get(rule["wallet_id"])
             if not wallet:
                 continue

@@ -6,7 +6,8 @@ from tkinter import TclError, filedialog, ttk
 
 import customtkinter as ctk
 
-from controller.common import format_eur
+from controller.common import format_date_gr, format_eur, parse_date
+from controller.recurring_controller import RecurringController
 from model import constants as C
 from model.database import to_cents
 from services.i18n import LANGUAGE_NATIVE_NAMES, t, tn
@@ -25,6 +26,16 @@ SETTINGS_TREE_STYLE = "Settings.Recurring.Treeview"
 PRESET_FLAGS = ("can_receive_income", "can_pay_expenses", "can_repay_debt",
                 "tracks_balance", "expense_reduces_balance", "included_in_net")
 WALLET_FLAGS = (*PRESET_FLAGS, "debt_source")
+
+
+def _format_recurring_due_date(raw: str | None) -> str:
+    """Format an ISO or legacy DD/MM/YYYY recurring due date as DD/MM/YYYY without double-converting."""
+    if not raw:
+        return "—"
+    try:
+        return format_date_gr(parse_date(str(raw)))
+    except ValueError:
+        return str(raw)
 
 
 def wallet_list_row_content(name: str, preset: str, balance: str,
@@ -743,6 +754,7 @@ class SettingsView(BaseView):
             for row in self.app.db.get_subcategories(category_id):
                 subcategories[row["id"]] = dict(row)
         for rule in rules:
+            subcategory = None
             if rule["kind"] == "income":
                 description = sources.get(rule["source_id"], t("settings.rec_unknown_source"))
             else:
@@ -757,10 +769,9 @@ class SettingsView(BaseView):
             else:
                 status = (t("settings.rec_status_active") if active
                           else t("settings.rec_status_paused"))
-            amount = format_eur((rule["amount"] or 0) / 100) if rule["amount"] else "—"
-            due = str(rule["next_due_date"])
-            if len(due) == 10:
-                due = f"{due[8:10]}/{due[5:7]}/{due[:4]}"
+            amount_cents = RecurringController.effective_amount_cents(rule, subcategory)
+            amount = format_eur(amount_cents / 100) if amount_cents is not None else "—"
+            due = _format_recurring_due_date(rule.get("next_due_date"))
             kind_label = (t("settings.rec_kind_income") if rule["kind"] == "income"
                           else t("settings.rec_kind_expense"))
             freq_label = (t("settings.rec_freq_monthly") if rule["frequency"] == "monthly"

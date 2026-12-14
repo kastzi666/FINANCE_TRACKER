@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import math
+import sys
 import time
 import tkinter as tk
 from tkinter import font as tkfont
@@ -116,6 +117,11 @@ class SplashScreen:
         x = max(0, (root.winfo_screenwidth() - w) // 2)
         y = max(0, (root.winfo_screenheight() - h) // 2 - round(20 * s))
         root.overrideredirect(True)          # frameless window
+        if sys.platform == "win32":
+            try:
+                root.attributes("-toolwindow", True)   # never create a taskbar button on Windows
+            except tk.TclError:
+                pass
         root.geometry(f"{w}x{h}+{x}+{y}")
         root.configure(bg=p["BG"])
         try:
@@ -213,11 +219,18 @@ class SplashScreen:
 
     def destroy(self) -> None:
         """Destroy the Tk root immediately without fading out."""
-        if self.root is not None:
+        root = self.root
+        if root is not None:
             try:
-                self.root.destroy()
+                root.withdraw()
             except tk.TclError:
                 pass
+            try:
+                root.destroy()
+            except tk.TclError:
+                pass
+            if getattr(tk, "_default_root", None) is root:
+                tk._default_root = None
         self.root, self._dead = None, True
         self._photo = None
 

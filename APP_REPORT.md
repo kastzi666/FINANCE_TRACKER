@@ -1,4 +1,4 @@
-# Finance Tracker — Codebase Report (v1.0.0)
+# Finance Tracker — Codebase Report (v1.0.1)
 
 ## 1. Project Overview
 
@@ -18,7 +18,7 @@ The codebase follows a clean Model / Controller / View + Services separation:
 
 - `main.py`, `FinanceTracker.spec`, `build.bat`, `build.sh`, `requirements.txt`, `requirements-build.txt`, `.gitignore`: startup, packaging, dependencies, and repository hygiene.
 - `installer/`:
-  - `FinanceTracker.iss`: Inno Setup 6 per-user Windows installer (`v1.0.0`, `PrivilegesRequired=lowest`, never touches `%APPDATA%\FinanceTracker\`).
+  - `FinanceTracker.iss`: Inno Setup 6 per-user Windows installer (`v1.0.1`, `PrivilegesRequired=lowest`, never touches `%APPDATA%\FinanceTracker\`).
   - `build_installer.bat`: builds PyInstaller bundle if missing, locates `ISCC.exe`, and compiles `installer\Output\FinanceTracker-Setup.exe`.
 - `assets/`: `app.ico`, `app.png`, `splash.png`, and `assets/wallets/README.txt` (optional bundled wallet-icon naming guide).
 - `model/`:
@@ -36,7 +36,7 @@ The codebase follows a clean Model / Controller / View + Services separation:
   - `shortcuts.py`: Tk-free central shortcut registry (`nav_combo`, `ShortcutRegistry`, Greek keysym aliases including `Greek_nu` for `Ctrl+N`, Windows hardware `keycode` fallback, and dynamic i18n help labels).
 - `view/widgets/`: `backup_dialog.py`, `charts.py`, `csv_import_dialog.py`, `datepicker.py`, `debt_strip.py`, `error_dialog.py`, `euro_entry.py`, `expense_amount_fields.py`, `filter_bar.py`, `history_tree.py`, `icon_button.py`, `mini_bars.py`, `multi_select.py`, `pager.py`, `popups.py`, `recurring_dialog.py`, `tooltip.py`, `utils.py` (includes `install_safe_focus()`, `btn_width()`, `menu_width()`), `wallet_picker.py`.
 - `dev_tools/`: `check_db.py`, `dialog_stress.py`, `local_profile_migration.py` (standalone developer scripts excluded from runtime and PyInstaller builds).
-- `tests/`: 27 test modules (**562** passing unit tests, `0` skipped) covering database, migrations, controllers, i18n & bilingual layout overlap checks (`test_i18n.py`), budgets/CSV/shortcuts/icons/upcoming projections (`test_stage1.py`, `test_stage2.py`, `test_stage3.py`), static installer safety (`test_installer.py`), exporter, charts, widgets, and views.
+- `tests/`: 27 test modules (**573** passing unit tests, `0` skipped) covering database, migrations, controllers, i18n & bilingual layout overlap checks (`test_i18n.py`), budgets/CSV/shortcuts/icons/upcoming projections (`test_stage1.py`, `test_stage2.py`, `test_stage3.py`), static installer safety (`test_installer.py`), exporter, charts, widgets, and views.
 
 ---
 
