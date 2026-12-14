@@ -188,4 +188,16 @@ class TransferView(HistoryView):
                        lambda: notify_result(self, self.app.restore_deleted(snapshot)))
 
     def _repeat(self, transfer_id: int) -> None:
-        self._start_edit(transfer_id)
+        """Pre-fill a new transfer entry with today's date from `transfer_id` without entering edit mode."""
+        row = self.app.transfers.get(transfer_id)
+        if row is None:
+            show_message(self, t("history.entry_missing_msg"), t("common.warning"), "warning")
+            self.refresh_now()
+            return
+        self._clear()
+        self.from_picker.set(row["from_wallet_id"])
+        self.to_picker.set(row["to_wallet_id"])
+        self.amount.set(row["amount"])
+        if row["comment"]:
+            self.comment.insert(0, row["comment"])
+        self.amount.focus()

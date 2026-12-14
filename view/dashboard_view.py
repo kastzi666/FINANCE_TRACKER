@@ -127,11 +127,7 @@ class DashboardView(BaseView):
                 text_color=theme.TEXT_MUTED, font=theme.font(14),
             )
             empty_wallets.grid(row=0, column=0, columnspan=4, sticky="ew", padx=18, pady=20)
-            self.wallets_frame.bind(
-                "<Configure>",
-                lambda e, lbl=empty_wallets: lbl.configure(wraplength=max(220, e.width - 40)),
-                add="+",
-            )
+            self._bind_wrap(self.wallets_frame, empty_wallets, margin=40)
         else:
             for index, wallet in enumerate(data["wallets"]):
                 column = index % 4
@@ -163,6 +159,8 @@ class DashboardView(BaseView):
                 if icon_path is not None:
                     def update_watermark(_event=None, tile=cell, wid=wallet_id,
                                          path=icon_path):
+                        if not tile.winfo_exists():
+                            return
                         watermark_size = max(1, round(tile.winfo_height() * 0.60))
                         cache_key = wallet_watermark_cache_key(
                             wid, theme.CURRENT_MODE, watermark_size, path)

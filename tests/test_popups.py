@@ -35,7 +35,18 @@ class DialogTestCase(unittest.TestCase):
                     cls.root.after_cancel(after_id)
             except Exception:
                 pass
-            cls.root.destroy()
+            for child in list(cls.root.winfo_children()):
+                try:
+                    child.destroy()
+                except Exception:
+                    pass
+            try:
+                cls.root.destroy()
+            except Exception:
+                pass
+            theme.font.cache_clear()
+            from view.widgets import history_tree
+            history_tree._fonts.clear()
 
     def dialog(self, name, prices):
         dlg = EditSubcategoryDialog(self.root, "Επεξεργασία", "Item 4", name, prices)
@@ -105,6 +116,68 @@ class TestEditSubcategoryDialog(DialogTestCase):
         dlg.name_entry.insert("end", "Χ")
         dlg._cancel()
         self.assertIsNone(dlg.result)
+
+
+class TestExpenseViewEditSubcategory(DialogTestCase):
+    """End-to-end tests for ExpenseView._edit_subcategory -> ask_edit_subcategory -> EditSubcategoryDialog."""
+
+    def test_edit_subcategory_opens_dialog_and_saves_name_price_and_properties(self):
+        import tempfile
+        from unittest.mock import patch
+        from controller.app_controller import AppController
+        from view.expense_view import ExpenseView
+        from view.widgets import popups as popups_mod
+
+        with tempfile.TemporaryDirectory(prefix="finance_edit_sub_") as folder:
+            app = AppController(Path(folder) / "edit_sub.db")
+            w_main = app.db.add_wallet("Eurobank")
+            w_extra = app.db.add_wallet("Cash")
+            cat_id = app.db.add_category("Συνδρομές")
+            sub_id = app.db.add_subcategory(cat_id, "SPOTIFY", fixed_price=7.99)
+            app.db.update_subcategory_properties(
+                sub_id, group_name="Audio", comment_hint="Monthly plan"
+            )
+
+            view = ExpenseView(self.root, app)
+            self.addCleanup(lambda: view.winfo_exists() and view.destroy())
+
+            # 1. Rename + change fixed price only (no property change -> choice has no "properties" key)
+            def confirm_name_and_price(dlg_self):
+                self.assertEqual(dlg_self.name_entry.get(), "SPOTIFY")
+                self.assertEqual(dlg_self.group_name.get(), "Audio")
+                self.assertEqual(dlg_self.comment_hint.get(), "Monthly plan")
+                dlg_self.name_entry.delete(0, "end")
+                dlg_self.name_entry.insert(0, "SPOTIFY DUO")
+                dlg_self._price_entries[sub_id][0].set(10.99)
+                dlg_self._confirm()
+
+            with patch.object(popups_mod.EditSubcategoryDialog, "present", lambda s: None), \
+                 patch.object(popups_mod.EditSubcategoryDialog, "wait_window", confirm_name_and_price):
+                view._edit_subcategory()
+
+            sub = dict(app.db.get_subcategories(cat_id)[0])
+            self.assertEqual(sub["name"], "SPOTIFY DUO")
+            self.assertEqual(sub["fixed_price_cents"], 1099)
+            self.assertEqual(sub["group_name"], "Audio")
+            self.assertEqual(sub["comment_hint"], "Monthly plan")
+
+            # 2. Clear group_name and set additional_wallet_id + comment_hint
+            def confirm_properties(dlg_self):
+                dlg_self.group_name.delete(0, "end")
+                dlg_self.additional_wallet.set("Cash")
+                dlg_self.comment_hint.delete(0, "end")
+                dlg_self.comment_hint.insert(0, "Duo plan")
+                dlg_self._confirm()
+
+            with patch.object(popups_mod.EditSubcategoryDialog, "present", lambda s: None), \
+                 patch.object(popups_mod.EditSubcategoryDialog, "wait_window", confirm_properties):
+                view._edit_subcategory()
+
+            sub = dict(app.db.get_subcategories(cat_id)[0])
+            self.assertEqual(sub["additional_wallet_id"], w_extra)
+            self.assertIsNone(sub["group_name"])
+            self.assertEqual(sub["comment_hint"], "Duo plan")
+            self.assertNotEqual(w_main, w_extra)
 
 
 if __name__ == "__main__":

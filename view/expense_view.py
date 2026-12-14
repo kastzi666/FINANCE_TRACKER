@@ -208,7 +208,9 @@ class ExpenseView(HistoryView):
         return self._cat_ids.get(self.cat_box.get())
 
     def _on_category(self, name: str) -> None:
-        self._load_subs(self._cat_ids[name])
+        cat_id = self._cat_ids.get(name)
+        if cat_id is not None:
+            self._load_subs(cat_id)
 
     def _load_subs(self, category_id: int, select_sub_id: Optional[int] = None,
                    prefill: Optional[dict] = None) -> None:
@@ -233,7 +235,9 @@ class ExpenseView(HistoryView):
         self._show_kind(chosen, prefill)
 
     def _on_sub(self, label: str) -> None:
-        self._show_kind(self._opts[label])
+        opt = self._opts.get(label)
+        if opt is not None:
+            self._show_kind(opt)
 
     # ---------- Add category / subcategory ----------
     def _add_category(self) -> None:
@@ -309,18 +313,21 @@ class ExpenseView(HistoryView):
         prices = [(sid, t("expense.unit_price_label"), member["unit_price"])] if fixed else []
         properties = {
             "additional_wallet_id": member.get("additional_wallet_id"),
-            "comment_hint": member.get("comment_hint"),
+            "group_name": member.get("group_name") or None,
+            "comment_hint": member.get("comment_hint") or None,
         }
-        choice = ask_edit_subcategory(self, t("expense.edit_sub_title"), opt["label"],
-                                      member["label"], member["label"], prices,
-                                      properties=properties,
-                                      wallet_options=[(w["id"], w["name"])
-                                                      for w in self.app.settings.get_wallets()
-                                                      if w["can_pay_expenses"]])
+        choice = ask_edit_subcategory(
+            self, t("expense.edit_sub_title"), opt["label"],
+            member["label"], prices,
+            properties=properties,
+            wallet_options=[(w["id"], w["name"])
+                            for w in self.app.settings.get_wallets()
+                            if w["can_pay_expenses"]],
+        )
         if choice is None:
             return
         res = self.app.expenses.edit_subcategory(
-            sid, choice["name"], choice["prices"].get(sid), choice["properties"])
+            sid, choice["name"], choice["prices"].get(sid), choice.get("properties"))
         select_id = sid
         if notify_result(self, res, duration_ms=6500):
             self._load_subs(cat_id, select_sub_id=select_id)
@@ -591,9 +598,17 @@ class ExpenseView(HistoryView):
             show_message(self, t("history.entry_missing_msg"), t("common.warning"), "warning")
             self.refresh_now()
             return
+        cat_name = next((n for cid, n in self._cats if cid == data["category_id"]), None)
+        if cat_name is None:
+            self._load_categories(select_id=data["category_id"],
+                                  select_sub_id=data["subcategory_id"])
+            cat_name = next((n for cid, n in self._cats if cid == data["category_id"]), None)
+            if cat_name is None:
+                show_message(self, t("history.entry_missing_msg"), t("common.warning"), "warning")
+                self.refresh_now()
+                return
         self._set_editing(expense_id)
         self.date.set_date(date.fromisoformat(data["date"]))
-        cat_name = next(n for cid, n in self._cats if cid == data["category_id"])
         self.cat_box.set(cat_name)
         self._load_subs(data["category_id"], data["subcategory_id"], prefill=data)
         if hasattr(self, "method_picker"):

@@ -617,7 +617,11 @@ class StatsView(BaseView):
 
     def _layout_stats_header(self, name: str, available_width: int | None = None) -> None:
         self._stats_header_layout_pending.discard(name)
+        if not self.winfo_exists():
+            return
         header, title, controls = self._stats_headers[name]
+        if not header.winfo_exists():
+            return
         width = available_width if available_width is not None else header.winfo_width()
         if width <= 1:
             return

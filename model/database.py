@@ -1537,7 +1537,7 @@ class Database:
             return c.execute("SELECT * FROM debt_repayments WHERE id=?",
                              (repayment_id,)).fetchone()
 
-    def search_debt_repayments(self, f: RepaymentFilter, limit: int, offset: int = 0
+    def search_debt_repayments(self, f: RepaymentFilter, limit: Optional[int] = None, offset: int = 0
                                  ) -> tuple[list[sqlite3.Row], int, int]:
         """Return `(page_rows, total_matching_count, total_matching_cents)`."""
         where, params = _text_clauses(f.text, ["COALESCE(r.comment, '')"])
@@ -1556,10 +1556,14 @@ class Database:
         with self._conn() as c:
             count, total = c.execute(
                 f"SELECT COUNT(*), COALESCE(SUM(r.amount), 0) {base}", params).fetchone()
-            rows = c.execute(
+            query = (
                 f"SELECT r.*,COALESCE(w.name,r.money_type) AS wallet_name {base} "
-                "ORDER BY r.date DESC, r.id DESC LIMIT ? OFFSET ?",
-                [*params, limit, offset]).fetchall()
+                "ORDER BY r.date DESC, r.id DESC")
+            query_params = params
+            if limit is not None:
+                query += " LIMIT ? OFFSET ?"
+                query_params = [*params, limit, offset]
+            rows = c.execute(query, query_params).fetchall()
         return rows, count, total
 
     # ---------- Balances ----------

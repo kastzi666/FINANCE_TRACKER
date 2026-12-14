@@ -31,7 +31,7 @@ class InstallerScriptStaticTests(unittest.TestCase):
         lines = _non_comment_lines(raw)
         joined = "\n".join(lines)
 
-        self.assertIn('#define AppVersion "1.0.1"', joined)
+        self.assertIn('#define AppVersion "1.0.2"', joined)
         self.assertRegex(joined, r"AppId=\{\{[0-9A-Fa-f-]{36}\}")
         self.assertIn("PrivilegesRequired=lowest", joined)
         self.assertIn("PrivilegesRequiredOverridesAllowed=dialog", joined)

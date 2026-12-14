@@ -517,7 +517,8 @@ def show_toast(parent, message: str, kind: str = "success", duration_ms: int = 2
         ctk.CTkButton(toast, text=action_text, width=btn_width(action_text, min_w=90),
                       height=30, corner_radius=8, fg_color=theme.ACCENT,
                       hover_color=theme.ACCENT_HOVER,
-                      command=lambda: (action_callback(), toast.destroy())
+                      command=lambda: (action_callback(),
+                                       toast.winfo_exists() and toast.destroy())
                       ).grid(row=0, column=2, padx=(0, 12), pady=8)
     toast.place(relx=1.0, rely=1.0, x=-24, y=-24, anchor="se")
     toast.tkraise()
