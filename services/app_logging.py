@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from model.database import get_data_dir
+from services.app_info import APP_NAME, __version__
 
 LOGGER_NAME = "financetracker"            # root application logger; all module loggers inherit from it
 LOG_FILE_NAME = "app.log"
@@ -82,12 +83,12 @@ def shutdown_logging() -> None:
 
 
 def log_startup_info() -> None:
-    """Write a startup banner with Python, OS, and data-directory details to separate sessions."""
+    """Write a startup banner with app version, Python, OS, and data-directory details."""
     log = logging.getLogger(LOGGER_NAME)
     log.info("=" * 60)
-    log.info("Εκκίνηση Finance Tracker · Python %s · %s",
-             platform.python_version(), platform.platform())
-    log.info("Φάκελος δεδομένων: %s%s", get_log_dir().parent,
+    log.info("Starting %s %s · Python %s · %s",
+             APP_NAME, __version__, platform.python_version(), platform.platform())
+    log.info("Data directory: %s%s", get_log_dir().parent,
              " · .exe" if getattr(sys, "frozen", False) else "")
 
 
@@ -134,13 +135,13 @@ def install_exception_hooks() -> None:
         if issubclass(exc_type, KeyboardInterrupt):
             sys.__excepthook__(exc_type, exc, tb)
             return
-        log.critical("Μη χειριζόμενο σφάλμα", exc_info=(exc_type, exc, tb))
+        log.critical("Unhandled exception", exc_info=(exc_type, exc, tb))
 
     def _thread_hook(args) -> None:
         if args.exc_type is SystemExit:
             return
         name = args.thread.name if args.thread else "?"
-        log.error("Σφάλμα σε thread «%s»", name,
+        log.error("Unhandled exception in thread '%s'", name,
                   exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
 
     sys.excepthook = _excepthook
@@ -168,5 +169,5 @@ def open_log_folder() -> bool:
         _launch_folder(folder)
         return True
     except OSError as e:
-        logging.getLogger(LOGGER_NAME).warning("Αδυναμία ανοίγματος του φακέλου log: %s", e)
+        logging.getLogger(LOGGER_NAME).warning("Failed to open log folder: %s", e)
         return False

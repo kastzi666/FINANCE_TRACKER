@@ -107,7 +107,7 @@ class BudgetController:
                 items.append({"scope": "subcategory", "name": sub["name"] if sub else "",
                               "overspend_cents": by_sub[subcategory_id] - limit})
         except (sqlite3.Error, ValueError, KeyError):
-            log.exception("Αποτυχία ελέγχου υπέρβασης ορίου")
+            log.exception("Budget overspend check failed")
             return None
         if not items:
             return None

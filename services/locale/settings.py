@@ -6,6 +6,14 @@ STRINGS: dict[str, tuple[str, str]] = {
     "theme.dark": ("Σκούρο", "Dark"),
     "theme.light": ("Φωτεινό", "Light"),
     "settings.language_label": ("Γλώσσα / Language", "Language / Γλώσσα"),
+    "settings.currency_label": ("Νόμισμα", "Currency"),
+    "settings.currency_note": (
+        "Μόνο σύμβολο εμφάνισης (χωρίς μετατροπή συναλλάγματος)· αλλάζει την ετικέτα σε όλα τα ποσά.",
+        "Display symbol only (no conversion); relabels all historical amounts.",
+    ),
+    "currency.EUR": ("€ Ευρώ", "€ Euro"),
+    "currency.USD": ("$ Δολάριο ΗΠΑ", "$ US Dollar"),
+    "currency.GBP": ("£ Λίρα Αγγλίας", "£ Pound sterling"),
 
     # Wallet presets
     "preset.standard": ("Κανονικός", "Standard"),
@@ -166,6 +174,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     # SettingsController messages
     "settings.err_invalid_theme": ("Επίλεξε έγκυρο θέμα", "Select a valid theme"),
     "settings.err_invalid_language": ("Επίλεξε έγκυρη γλώσσα", "Select a valid language"),
+    "settings.err_invalid_currency": ("Επίλεξε έγκυρο νόμισμα", "Select a valid currency"),
     "settings.err_invalid_tab": (
         "Επίλεξε έγκυρη αρχική καρτέλα",
         "Select a valid initial tab",

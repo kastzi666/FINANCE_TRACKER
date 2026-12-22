@@ -82,10 +82,6 @@ STRINGS: dict[str, tuple[str, str]] = {
         "Πρόσθετος λογαριασμός ποσού",
         "Additional amount account",
     ),
-    "popups.group_name_label": (
-        "Όνομα ομάδας (προαιρετικό)",
-        "Group name (optional)",
-    ),
     "popups.comment_hint_label": (
         "Υπόδειξη σχολίου (προαιρετική)",
         "Comment hint (optional)",

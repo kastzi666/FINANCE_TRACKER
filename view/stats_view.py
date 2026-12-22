@@ -6,6 +6,7 @@ import customtkinter as ctk
 from tkinter import filedialog, font as tkfont, ttk
 from datetime import date, timedelta
 
+from services.currency import format_money
 from services.i18n import t
 from view import theme
 from view.base_view import BaseView
@@ -454,9 +455,9 @@ class StatsView(BaseView):
         for row in data["categories"]:
             pct = "—" if row["difference_percent"] is None else f"{row['difference_percent']:.1f}%".replace(".", ",")
             self.compare_tree.insert("", "end", values=(
-                row["category"], f"{row['amount_a_cents']/100:.2f} €".replace(".", ","),
-                f"{row['amount_b_cents']/100:.2f} €".replace(".", ","),
-                f"{row['difference_cents']/100:+.2f} €".replace(".", ","), pct))
+                row["category"], format_money(row["amount_a_cents"] / 100),
+                format_money(row["amount_b_cents"] / 100),
+                format_money(row["difference_cents"] / 100, signed=True), pct))
 
     def _set_active_stats_tab(self, tab: str) -> None:
         cards = {
@@ -775,7 +776,7 @@ class StatsView(BaseView):
         self._set_balance(self.expense_card, d["total_expenses"], d["total_text"],
                           theme.DANGER, "")
         difference = d["total_income"] - d["total_expenses"]
-        difference_text = f"{difference:+,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+        difference_text = format_money(difference, signed=True)
         self._set_balance(self.diff_card, difference, difference_text,
                           theme.TEXT, "")
 

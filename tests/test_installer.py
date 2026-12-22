@@ -27,11 +27,13 @@ class InstallerScriptStaticTests(unittest.TestCase):
         self.assertTrue(BAT_PATH.is_file(), f"Missing {BAT_PATH}")
 
     def test_iss_metadata_version_privileges_and_bundle_source(self):
+        from services import app_info
+
         raw = ISS_PATH.read_text(encoding="utf-8")
         lines = _non_comment_lines(raw)
         joined = "\n".join(lines)
 
-        self.assertIn('#define AppVersion "1.0.2"', joined)
+        self.assertIn(f'#define AppVersion "{app_info.__version__}"', joined)
         self.assertRegex(joined, r"AppId=\{\{[0-9A-Fa-f-]{36}\}")
         self.assertIn("PrivilegesRequired=lowest", joined)
         self.assertIn("PrivilegesRequiredOverridesAllowed=dialog", joined)

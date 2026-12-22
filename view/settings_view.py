@@ -10,6 +10,7 @@ from controller.common import format_date_gr, format_eur, parse_date
 from controller.recurring_controller import RecurringController
 from model import constants as C
 from model.database import to_cents
+from services.currency import DEFAULT_CURRENCY, currency_labels
 from services.i18n import LANGUAGE_NATIVE_NAMES, t, tn
 from services.resources import resolve_wallet_icon
 from view import theme
@@ -98,6 +99,8 @@ class SettingsView(BaseView):
         card.grid_columnconfigure(1, weight=1)
         self._language_labels = dict(LANGUAGE_NATIVE_NAMES)
         self._language_keys = {label: code for code, label in self._language_labels.items()}
+        self._currency_labels = currency_labels()
+        self._currency_keys = {label: code for code, label in self._currency_labels.items()}
         self._theme_labels = C.theme_labels()
         self._theme_keys = {label: key for key, label in self._theme_labels.items()}
         self._tab_labels = C.initial_tab_labels()
@@ -107,11 +110,15 @@ class SettingsView(BaseView):
         }
         pref_menu_w = max(
             menu_width(self._language_keys, min_w=190),
+            menu_width(self._currency_keys, min_w=190),
             menu_width(self._theme_keys, min_w=190),
             menu_width(self._tab_keys, min_w=190),
         )
         self.language_box = ctk.CTkOptionMenu(
             card, values=list(self._language_keys), width=pref_menu_w,
+            command=lambda _: self._preferences_changed())
+        self.currency_box = ctk.CTkOptionMenu(
+            card, values=list(self._currency_keys), width=pref_menu_w,
             command=lambda _: self._preferences_changed())
         self.theme_box = ctk.CTkOptionMenu(
             card, values=list(self._theme_keys), width=pref_menu_w,
@@ -120,11 +127,28 @@ class SettingsView(BaseView):
             card, values=list(self._tab_keys), width=pref_menu_w,
             command=lambda _: self._preferences_changed())
         self.retention = ctk.CTkEntry(card, width=110)
+
+        # Row 1: Language, Row 2: Currency, Row 3: explanatory note for display-only currency
+        ctk.CTkLabel(card, text=t("settings.language_label"), anchor="w",
+                     text_color=theme.TEXT_MUTED
+                     ).grid(row=1, column=0, sticky="w", padx=(18, 12), pady=5)
+        self.language_box.grid(row=1, column=1, sticky="w", padx=(8, 18), pady=5)
+
+        ctk.CTkLabel(card, text=t("settings.currency_label"), anchor="w",
+                     text_color=theme.TEXT_MUTED
+                     ).grid(row=2, column=0, sticky="w", padx=(18, 12), pady=5)
+        self.currency_box.grid(row=2, column=1, sticky="w", padx=(8, 18), pady=5)
+
+        self.currency_note = ctk.CTkLabel(
+            card, text=t("settings.currency_note"), anchor="w", justify="left",
+            wraplength=560, font=theme.font(12), text_color=theme.TEXT_MUTED,
+        )
+        self.currency_note.grid(row=3, column=0, columnspan=2, sticky="w", padx=18, pady=(0, 6))
+
         for index, (label, widget) in enumerate((
-                (t("settings.language_label"), self.language_box),
                 (t("settings.theme"), self.theme_box),
                 (t("settings.initial_tab"), self.initial_tab),
-                (t("settings.backup_retention"), self.retention)), start=1):
+                (t("settings.backup_retention"), self.retention)), start=4):
             ctk.CTkLabel(card, text=label, anchor="w", text_color=theme.TEXT_MUTED
                          ).grid(row=index, column=0, sticky="w", padx=(18, 12), pady=5)
             widget.grid(row=index, column=1, sticky="w", padx=(8, 18), pady=5)
@@ -134,20 +158,21 @@ class SettingsView(BaseView):
         self.warn_negative = ctk.CTkCheckBox(
             card, text=t("settings.warn_negative"),
             command=self._preferences_changed)
-        self.auto_backup.grid(row=5, column=0, columnspan=2, sticky="w", padx=18, pady=6)
-        self.warn_negative.grid(row=6, column=0, columnspan=2, sticky="w", padx=18, pady=6)
-        self.preferences_dirty = self._dirty_label(card, 7)
+        self.auto_backup.grid(row=7, column=0, columnspan=2, sticky="w", padx=18, pady=6)
+        self.warn_negative.grid(row=8, column=0, columnspan=2, sticky="w", padx=18, pady=6)
+        self.preferences_dirty = self._dirty_label(card, 9)
         save_pref_txt = t("settings.save_preferences")
         self.preferences_save = ctk.CTkButton(
             card, text=save_pref_txt, width=btn_width(save_pref_txt, min_w=150),
             command=self._save_preferences)
-        self.preferences_save.grid(row=7, column=1, sticky="e", padx=18, pady=(4, 12))
+        self.preferences_save.grid(row=9, column=1, sticky="e", padx=18, pady=(4, 12))
         Tooltip(self.preferences_save, t("common.save_shortcut"))
         self.retention.bind("<KeyRelease>", lambda _: self._preferences_changed())
 
     def _preferences_form(self) -> dict[str, str]:
         return {
             "language": self._language_keys.get(self.language_box.get(), "en"),
+            "currency": self._currency_keys.get(self.currency_box.get(), DEFAULT_CURRENCY),
             "theme": self._theme_keys.get(self.theme_box.get(), "dark"),
             "initial_tab": self._tab_keys.get(self.initial_tab.get(), "dashboard"),
             "backup_retention": self.retention.get(),
@@ -160,6 +185,11 @@ class SettingsView(BaseView):
         lang_label = self._language_labels.get(
             values.get("language", "en"), self._language_labels["en"])
         self.language_box.set(lang_label)
+        curr_label = self._currency_labels.get(
+            values.get("currency", DEFAULT_CURRENCY),
+            self._currency_labels[DEFAULT_CURRENCY],
+        )
+        self.currency_box.set(curr_label)
         self.theme_box.set(self._theme_labels.get(values["theme"], self._theme_labels["dark"]))
         default_tab = self._tab_labels["dashboard"]
         tab_label = self._tab_labels.get(values["initial_tab"], default_tab)

@@ -178,7 +178,7 @@ class SplashScreen:
             img = img.resize((px, px), Image.Resampling.LANCZOS)
             return ImageTk.PhotoImage(img)
         except Exception:
-            log.warning("Δεν φορτώθηκε το λογότυπο του splash", exc_info=True)
+            log.warning("Failed to load splash logo", exc_info=True)
             return None
 
     # ---------- Public API ----------

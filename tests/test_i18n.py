@@ -43,8 +43,10 @@ MIGRATED_MODULES = (
     "controller/settings_controller.py",
     "controller/stats_controller.py",
     "controller/transfer_controller.py",
+    "services/app_info.py",
     "services/app_logging.py",
     "services/csv_importer.py",
+    "services/currency.py",
     "services/exporter.py",
     "services/i18n.py",
     "services/resources.py",
@@ -110,32 +112,6 @@ def _docstring_node_ids(tree: ast.AST) -> set[int]:
                     and isinstance(node.body[0].value, ast.Constant)
                     and isinstance(node.body[0].value.value, str)):
                 ids.add(id(node.body[0].value))
-    return ids
-
-
-def _logging_arg_ids(tree: ast.AST) -> set[int]:
-    """Collect string AST nodes passed into log/logger calls (logging stays untouched)."""
-    log_methods = {"debug", "info", "warning", "error", "exception", "critical"}
-    ids: set[int] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            target = node.func.value
-            is_logger = (
-                isinstance(target, ast.Name) and target.id in {"log", "logger"}
-            ) or (
-                isinstance(target, ast.Call)
-                and isinstance(target.func, ast.Attribute)
-                and target.func.attr == "getLogger"
-            )
-            if node.func.attr in log_methods and is_logger:
-                for sub in ast.walk(node):
-                    if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
-                        ids.add(id(sub))
-        # Also exclude debug test-error helper in MainWindow._raise_test_error
-        if isinstance(node, ast.FunctionDef) and node.name == "_raise_test_error":
-            for sub in ast.walk(node):
-                if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
-                    ids.add(id(sub))
     return ids
 
 
@@ -243,7 +219,7 @@ class I18nServiceAndCatalogTests(unittest.TestCase):
         for rel in MIGRATED_MODULES:
             path = PROJECT_ROOT / rel
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
-            ignored = _docstring_node_ids(tree) | _logging_arg_ids(tree)
+            ignored = _docstring_node_ids(tree)
             for node in ast.walk(tree):
                 if (isinstance(node, ast.Constant)
                         and isinstance(node.value, str)
@@ -635,11 +611,16 @@ class BilingualLayoutOverlapTests(unittest.TestCase):
             except Exception as error:
                 raise unittest.SkipTest(f"Tk display unavailable: {error}")
 
+            from services import currency
+
+            prev_currency = currency.get_currency()
+            self.addCleanup(currency.set_currency, prev_currency)
             all_violations: list[str] = []
             try:
-                for lang in ("el", "en"):
-                    app.db.set_settings({"language": lang})
+                for lang, curr in (("el", "EUR"), ("en", "EUR"), ("en", "USD")):
+                    app.db.set_settings({"language": lang, "currency": curr})
                     win._rebuild_ui_now()
+                    pass_tag = f"{lang}:{curr}"
                     for tab in LAYOUT_CHECKED_TABS:
                         win.show_view(tab)
                         view = win._views[tab]
@@ -667,7 +648,7 @@ class BilingualLayoutOverlapTests(unittest.TestCase):
                                     all_violations.extend(
                                         collect_layout_violations(
                                             win,
-                                            label=f"{lang}:{tab_tag}:{state_tag}:{geom}",
+                                            label=f"{pass_tag}:{tab_tag}:{state_tag}:{geom}",
                                             active_view=view,
                                         )
                                     )
@@ -704,7 +685,10 @@ class BilingualLayoutOverlapTests(unittest.TestCase):
                                 win,
                                 {
                                     "kind": "debt",
-                                    "status_text": i18n.t("debt.form_status_debt", amount="25,00 €"),
+                                    "status_text": i18n.t(
+                                        "debt.form_status_debt",
+                                        amount=currency.format_money(25.0),
+                                    ),
                                     "money_types": [(wid, "Primary Account"), (wid2, "Savings Account")],
                                 },
                             ),
@@ -715,7 +699,7 @@ class BilingualLayoutOverlapTests(unittest.TestCase):
                         try:
                             dlg.deiconify()
                             all_violations.extend(
-                                collect_layout_violations(dlg, label=f"{lang}:dlg:{dlg_tag}")
+                                collect_layout_violations(dlg, label=f"{pass_tag}:dlg:{dlg_tag}")
                             )
                         finally:
                             dlg.destroy()
@@ -728,7 +712,7 @@ class BilingualLayoutOverlapTests(unittest.TestCase):
                             rec_dlg._on_kind(kind_lbl)
                             all_violations.extend(
                                 collect_layout_violations(
-                                    rec_dlg, label=f"{lang}:dlg:Recurring:{kind_lbl}"
+                                    rec_dlg, label=f"{pass_tag}:dlg:Recurring:{kind_lbl}"
                                 )
                             )
                     finally:
@@ -741,17 +725,17 @@ class BilingualLayoutOverlapTests(unittest.TestCase):
                         csv_dlg._rows = [[today_iso, "NewCat", "NewSub", "15,00", "Primary Account"]]
                         csv_dlg._build_mapping()
                         all_violations.extend(
-                            collect_layout_violations(csv_dlg, label=f"{lang}:dlg:CSV:file")
+                            collect_layout_violations(csv_dlg, label=f"{pass_tag}:dlg:CSV:file")
                         )
                         csv_dlg.kind_box.set(csv_dlg._kind_expenses_lbl)
                         csv_dlg._build_mapping()
                         csv_dlg._continue()
                         all_violations.extend(
-                            collect_layout_violations(csv_dlg, label=f"{lang}:dlg:CSV:entities")
+                            collect_layout_violations(csv_dlg, label=f"{pass_tag}:dlg:CSV:entities")
                         )
                         csv_dlg._resolve_entities()
                         all_violations.extend(
-                            collect_layout_violations(csv_dlg, label=f"{lang}:dlg:CSV:preview")
+                            collect_layout_violations(csv_dlg, label=f"{pass_tag}:dlg:CSV:preview")
                         )
                     finally:
                         csv_dlg.destroy()

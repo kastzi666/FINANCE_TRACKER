@@ -13,7 +13,20 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-TABLES = ["sources", "categories", "subcategories", "income", "expenses", "mentos_repayments"]
+TABLES = [
+    "wallets",
+    "sources",
+    "categories",
+    "subcategories",
+    "income",
+    "expenses",
+    "transfers",
+    "debt_repayments",
+    "category_budgets",
+    "subcategory_budgets",
+    "recurring_transactions",
+    "app_settings",
+]
 
 
 def data_dir() -> Path:
@@ -31,31 +44,32 @@ def counts(path: Path) -> dict:
     try:
         con = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     except sqlite3.Error as e:
-        return {"ΣΦΑΛΜΑ": str(e)}
+        return {"ERROR": str(e)}
     try:
-        for t in TABLES:
+        for table in TABLES:
             try:
-                out[t] = con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                out[table] = con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
             except sqlite3.Error:
-                out[t] = "-"
+                out[table] = "-"
     finally:
         con.close()
     return out
 
 
 def report() -> None:
+    """Print all `.db` files in the data directory along with size, mtime, and table row counts."""
     d = data_dir()
-    print(f"Φάκελος δεδομένων: {d}  (υπάρχει: {d.exists()})\n")
+    print(f"Data directory: {d}  (exists: {d.exists()})\n")
     files = sorted(d.rglob("*.db*")) if d.exists() else []
     if not files:
-        print("Δεν βρέθηκε κανένα αρχείο .db σε αυτόν τον φάκελο.")
+        print("No .db files found in this directory.")
         return
     for f in files:
         st = f.stat()
         when = datetime.fromtimestamp(st.st_mtime).strftime("%d/%m/%Y %H:%M:%S")
-        print(f"{f.relative_to(d)}\n   μέγεθος: {st.st_size:,} bytes · τελευταία αλλαγή: {when}")
+        print(f"{f.relative_to(d)}\n   size: {st.st_size:,} bytes · last modified: {when}")
         if f.suffix == ".db":
-            print("   εγγραφές:", ", ".join(f"{k}={v}" for k, v in counts(f).items()))
+            print("   rows:", ", ".join(f"{k}={v}" for k, v in counts(f).items()))
         print()
 
 
@@ -78,22 +92,22 @@ def restore(name: str) -> None:
     if not src.exists() and (d / "backups" / name).exists():      # also accept bare backup filenames
         src = d / "backups" / name
     if not src.exists():
-        sys.exit(f"Δεν βρέθηκε το {src}")
-    print("Θα γίνει επαναφορά από:", src.name)
-    print("Εγγραφές backup:", counts(src))
-    if input("Η εφαρμογή είναι ΚΛΕΙΣΤΗ; Γράψε YES για συνέχεια: ").strip() != "YES":
-        sys.exit("Ακυρώθηκε.")
+        sys.exit(f"Backup file not found: {src}")
+    print("Restoring from:", src.name)
+    print("Backup row counts:", counts(src))
+    if input("Is the application CLOSED? Type YES to continue: ").strip() != "YES":
+        sys.exit("Cancelled.")
     if cur.exists():                                   # preserve existing DB by renaming before overwrite
         keep = d / f"finance.before-restore-{datetime.now():%Y%m%d-%H%M%S}.db"
         cur.rename(keep)
-        print("Το τρέχον finance.db φυλάχθηκε ως", keep.name)
+        print("Previous finance.db preserved as:", keep.name)
     s, t = sqlite3.connect(src), sqlite3.connect(cur)
     try:
         s.backup(t)
     finally:
         t.close()
         s.close()
-    print("Έγινε επαναφορά. Εγγραφές τώρα:", counts(cur))
+    print("Restore complete. Current row counts:", counts(cur))
 
 
 if __name__ == "__main__":

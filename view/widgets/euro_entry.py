@@ -1,4 +1,4 @@
-"""Euro currency input widget with a trailing `€` suffix and live regex keystroke validation."""
+"""Monetary currency input widget with active currency symbol and live regex keystroke validation."""
 from __future__ import annotations
 
 import re
@@ -6,6 +6,7 @@ from typing import Optional
 
 import customtkinter as ctk
 
+from services.currency import get_position, get_symbol
 from view import theme
 
 # Up to 7 integer digits, optional '.' or ',', and up to 2 decimals (allows intermediate typing like "12,")
@@ -13,7 +14,11 @@ _VALID = re.compile(r"^\d{0,7}([.,]\d{0,2})?$")
 
 
 class EuroEntry(ctk.CTkFrame):
-    """Right-aligned numeric entry accepting up to 2 decimal places (dot or comma) with a `€` label."""
+    """Right-aligned numeric entry accepting up to 2 decimal places (dot or comma) with the active currency symbol.
+
+    Places the currency symbol on the left for prefix currencies (USD, GBP) and on the right for
+    suffix currencies (EUR). Class name is kept for backwards compatibility (`MoneyEntry` is an alias).
+    """
 
     def __init__(self, master, width: int = 130, placeholder: str = "0,00",
                  allow_negative: bool = False):
@@ -25,9 +30,15 @@ class EuroEntry(ctk.CTkFrame):
 
         self.entry = ctk.CTkEntry(self, textvariable=self._var, width=width, height=36,
                                   corner_radius=8, justify="right", placeholder_text=placeholder)
-        self.entry.grid(row=0, column=0)
-        ctk.CTkLabel(self, text="€", font=theme.font(16, "bold"),
-                     text_color=theme.TEXT_MUTED).grid(row=0, column=1, padx=(8, 0))
+        self.symbol_label = ctk.CTkLabel(
+            self, text=get_symbol(), font=theme.font(16, "bold"), text_color=theme.TEXT_MUTED
+        )
+        if get_position() == "prefix":
+            self.symbol_label.grid(row=0, column=0, padx=(0, 6))
+            self.entry.grid(row=0, column=1)
+        else:
+            self.entry.grid(row=0, column=0)
+            self.symbol_label.grid(row=0, column=1, padx=(8, 0))
 
     def _filter(self, *_):
         """Validate every keystroke/paste; revert immediately to `_last` on invalid characters."""
@@ -55,3 +66,6 @@ class EuroEntry(ctk.CTkFrame):
 
     def focus(self) -> None:
         self.entry.focus_set()
+
+
+MoneyEntry = EuroEntry

@@ -4,6 +4,7 @@ import math
 
 import customtkinter as ctk
 
+from services.currency import format_money
 from services.i18n import t
 from services.locale.dialogs import CSV_HEADER_ALIASES
 from view import theme
@@ -21,7 +22,7 @@ STATUS_STYLE = {"valid": ("✓", "SUCCESS"), "duplicate": ("⚠", "WARNING"), "e
 
 
 def _euro(cents: int | None) -> str:
-    return "—" if cents is None else f"{cents / 100:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+    return "—" if cents is None else format_money(cents / 100)
 
 
 class CsvImportDialog(_Dialog):

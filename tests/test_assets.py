@@ -45,24 +45,22 @@ class TestAssetFiles(unittest.TestCase):
         self.assertIn('("assets", "assets")', spec)
         self.assertIn('icon="assets/app.ico"', spec)
         self.assertIn('["main.py"]', spec)
-        self.assertNotIn("local_profile_migration", spec)
+        self.assertIn('"dev_tools"', spec)
 
-    def test_local_migration_helper_is_not_imported_by_runtime_modules(self):
+    def test_dev_tools_are_not_imported_by_runtime_modules(self):
         import ast
 
         for path in ROOT.rglob("*.py"):
-            if "tests" in path.parts or ".venv" in path.parts:
+            if "tests" in path.parts or "dev_tools" in path.parts or ".venv" in path.parts:
                 continue
             with self.subTest(path=path.relative_to(ROOT)):
                 tree = ast.parse(path.read_text(encoding="utf-8"))
                 for node in ast.walk(tree):
                     if isinstance(node, ast.ImportFrom):
-                        self.assertNotIn(node.module or "", ("tools.local_profile_migration",
-                                                           "dev_tools.local_profile_migration"))
+                        self.assertFalse((node.module or "").startswith("dev_tools"))
                     elif isinstance(node, ast.Import):
-                        self.assertNotIn(
-                            "tools.local_profile_migration",
-                            {alias.name for alias in node.names})
+                        for alias in node.names:
+                            self.assertFalse(alias.name.startswith("dev_tools"))
 
 
 class TestAssetPath(unittest.TestCase):

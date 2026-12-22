@@ -21,26 +21,6 @@ class StatsController:
         """Return `'YYYY-MM'` months with recorded transactions or repayments, newest first."""
         return self.db.get_statistics_months()
 
-    def get_period_totals(self, date_from: Optional[str] = None,
-                          date_to: Optional[str] = None) -> dict:
-        where = []
-        params = []
-        if date_from:
-            where.append("date>=?")
-            params.append(date_from)
-        if date_to:
-            where.append("date<=?")
-            params.append(date_to)
-        sql = (" WHERE "+" AND ".join(where)) if where else ""
-        with self.db._conn() as c:
-            income = c.execute("SELECT COALESCE(SUM(amount),0) FROM income"+sql, params).fetchone()[0]
-            expense = c.execute("SELECT COALESCE(SUM(amount+additional_amount),0) FROM expenses"+sql, params).fetchone()[0]
-        return {
-            "income_cents": income,
-            "expense_cents": expense,
-            "difference_cents": income - expense,
-        }
-
     def get_month_comparison(self, month_a: str, month_b: str) -> dict:
         def breakdown(month):
             rows = self.db.get_category_breakdown(month)

@@ -156,21 +156,6 @@ class ExpenseController:
         return Result.success(t("expense.msg_sub_renamed"))
 
     @safe
-    def set_unit_prices(self, prices: dict[int, str]) -> Result:
-        """Atomically update fixed unit prices for multiple subcategories (all-or-nothing)."""
-        parsed = {}
-        for sub_id, text in prices.items():
-            value = parse_amount(text)
-            if value <= 0:
-                raise ValueError(t("expense.err_fixed_price_positive"))
-            parsed[sub_id] = value
-        self.db.update_fixed_prices(parsed)
-        self.notifier.notify()
-        return Result.success(
-            t("expense.msg_prices_updated_with_note", note=t("expense.price_note"))
-        )
-
-    @safe
     def delete_subcategory(self, sub_id: Optional[int]) -> Result:
         if sub_id is None:
             raise ValueError(t("expense.err_select_sub"))

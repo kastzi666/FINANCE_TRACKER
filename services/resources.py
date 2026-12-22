@@ -68,7 +68,7 @@ def resolve_wallet_icon(database_path: Path, wallet_id: str, wallet_name: str):
             image.load()
             return ctk.CTkImage(light_image=image, dark_image=image, size=(28, 28))
         except Exception:
-            logger.debug("Το εικονίδιο λογαριασμού δεν φορτώθηκε: %s", path, exc_info=True)
+            logger.debug("Failed to load wallet icon: %s", path, exc_info=True)
     return None
 
 

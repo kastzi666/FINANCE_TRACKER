@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
+from services.currency import strip_currency_symbols
 from services.i18n import t
 
 
@@ -43,7 +44,7 @@ def parse_import_date(value: str):
 
 def parse_import_amount(value) -> int:
     """Parse a localized currency string into positive integer cents using `Decimal` half-up rounding."""
-    text = str(value or "").strip().replace("€", "").replace(" ", "")
+    text = strip_currency_symbols(str(value or "").strip()).replace(" ", "")
     if not text:
         raise ValueError(t("csv.err_empty_amount"))
     # Remove thousands separators; accept comma or dot as decimal separator.

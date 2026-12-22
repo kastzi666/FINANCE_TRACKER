@@ -332,11 +332,6 @@ class EditSubcategoryDialog(_Dialog):
                                if wallet_id == self._old_properties.get("additional_wallet_id")), "")
         self.additional_wallet.set(initial_wallet)
         self.additional_wallet.pack(fill="x", pady=(2, 10))
-        ctk.CTkLabel(body, text=t("popups.group_name_label"), anchor="w",
-                     font=theme.font(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
-        self.group_name = ctk.CTkEntry(body, width=320, height=36)
-        self.group_name.insert(0, self._old_properties.get("group_name") or "")
-        self.group_name.pack(fill="x", pady=(2, 10))
         ctk.CTkLabel(body, text=t("popups.comment_hint_label"), anchor="w",
                      font=theme.font(12), text_color=theme.TEXT_MUTED).pack(anchor="w")
         self.comment_hint = ctk.CTkEntry(body, width=320, height=36)
@@ -386,7 +381,6 @@ class EditSubcategoryDialog(_Dialog):
                 changed[sub_id] = entry.get()
         properties = {
             "additional_wallet_id": self.additional_wallets[self.additional_wallet.get()],
-            "group_name": self.group_name.get().strip() or None,
             "comment_hint": self.comment_hint.get().strip() or None,
         }
         property_changed = any(properties[key] != self._old_properties.get(key)

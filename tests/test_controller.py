@@ -236,27 +236,6 @@ class TestExpenseControllerSave(ControllerTestCase):
         row = self.history()["rows"][0]
         self.assertEqual((row["amount"], row["quantity"]), ("15,00 €", 2))   # 2 × 7,50
 
-    def test_tickets_create_one_row_per_type(self):
-        return
-        cat_id, blue = self.sub["Item 5"]
-        _, brown = self.sub["Item 6"]
-        res = self.expenses.save_group(D1, cat_id, C.WALLET_PRIMARY, {blue: "2", brown: "1"}, confirm_negative=True)
-        self.assertTrue(res.ok, res.message)
-        d = self.history()
-        self.assertEqual((d["count"], d["total_text"]), (2, "2,00 €"))
-        self.assertEqual(self.notifications, 1)
-
-    def test_tickets_validate_everything_before_saving_anything(self):
-        return
-        cat_id, blue = self.sub["Item 5"]
-        _, brown = self.sub["Item 6"]
-        for name, quantities in {"all empty": {blue: "", brown: " "},
-                                 "one invalid": {blue: "2", brown: "x"}}.items():
-            with self.subTest(name):
-                self.assertFalse(self.expenses.save_group(D1, cat_id, C.WALLET_PRIMARY, quantities).ok)
-        self.assertEqual(self.history()["count"], 0)
-        self.assertEqual(self.notifications, 0)
-
     def test_edit_keeps_the_same_row(self):
         expense_id = self.save_expense(amount_text="5").data
         res = self.save_expense(amount_text="8", expense_id=expense_id)
@@ -381,32 +360,6 @@ class TestSubcategoryEditing(ControllerTestCase):
         self.assertEqual(self.notifications, before)
         self.assertEqual(self.option("Item 4")["unit_price"], 7.5)
 
-    def test_ticket_prices_change_together_or_not_at_all(self):
-        return
-        group = next(iter(C.TICKET_GROUP))
-        items = {i["label"]: i["subcategory_id"] for i in self.option("Item 1", group)["items"]}
-        before = self.notifications
-        res = self.expenses.set_unit_prices({items["Item 5"]: "0,90",
-                                             items["Item 6"]: "1,10"})
-        self.assertTrue(res.ok, res.message)
-        self.assertIn(self.NOTE, res.message)
-        self.assertEqual(self.notifications - before, 1)
-        prices = {i["label"]: i["unit_price"] for i in self.option("Item 1", group)["items"]}
-        self.assertEqual(prices, {"Item 5": 0.9, "Item 6": 1.1})
-        for bad in ({items["Item 5"]: "2", items["Item 6"]: "x"}, {}):
-            with self.subTest(bad=bad):
-                self.assertFalse(self.expenses.set_unit_prices(bad).ok)
-        prices = {i["label"]: i["unit_price"] for i in self.option("Item 1", group)["items"]}
-        self.assertEqual(prices["Item 5"], 0.9)
-
-    def test_options_tell_the_view_which_subcategories_are_special(self):
-        return
-        group = next(iter(C.TICKET_GROUP))
-        self.assertEqual(self.option("Item 3")["kind"], "double")
-        self.assertEqual(self.option("Item 1", group)["kind"], "group")
-        self.assertEqual(self.option("Item 1")["kind"], "free")
-        self.assertEqual(self.option("Item 4")["kind"], "fixed")
-
 
 class TestSubcategoryOptions(ControllerTestCase):
     """Contract consumed by ExpenseView to render dynamic amount/quantity inputs per subcategory kind."""
@@ -420,15 +373,6 @@ class TestSubcategoryOptions(ControllerTestCase):
         self.assertEqual(self.options("Item 4")["Item 4"]["unit_price"], 7.5)
         self.assertEqual(self.options("Item 3")["Item 3"]["kind"], "double")
         self.assertEqual(self.options("Item 1")["Item 1"]["kind"], "free")
-
-    def test_ticket_subcategories_are_grouped_in_one_option(self):
-        return
-        group = next(iter(C.TICKET_GROUP))
-        opts = self.options("Item 1")
-        self.assertEqual(opts[group]["kind"], "group")
-        self.assertEqual(len(opts[group]["items"]), len(C.TICKET_GROUP[group]))
-        self.assertNotIn("Item 5", opts)
-        self.assertNotIn("Item 6", opts)
 
     def test_comment_recommended_flag(self):
         opts = self.options("Item 1")
@@ -859,18 +803,6 @@ class TestNegativeBalanceController(ControllerTestCase):
         self.assertIn("Το υπόλοιπο Account C είναι 5,00 €. Το έξοδο είναι 8,00 € και το υπόλοιπο θα γίνει -3,00 €.",
                       res.message)
         self.assertEqual(res.message.count("Να συνεχίσω;"), 1)
-
-    def test_tickets_are_checked_for_the_total_and_saved_all_or_nothing(self):
-        return
-        self.add_income("1", C.WALLET_PRIMARY)
-        cat_id, blue = self.sub["Item 5"]
-        _, brown = self.sub["Item 6"]
-        res = self.expenses.save_group(D1, cat_id, C.WALLET_PRIMARY, {blue: "2", brown: "1"})   # 1,60 + 1,00 > 2
-        self.assertQuestion(res)
-        self.assertEqual(self.history()["count"], 0)
-        res = self.expenses.save_group(D1, cat_id, C.WALLET_PRIMARY, {blue: "2", brown: "1"}, confirm_negative=True)
-        self.assertTrue(res.ok, res.message)
-        self.assertEqual(self.history()["count"], 2)
 
     def test_deleting_an_income_that_was_spent_asks(self):
         income_id = self.add_income("50", C.WALLET_PRIMARY).data

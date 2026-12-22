@@ -151,4 +151,3 @@ If `dist\FinanceTracker\FinanceTracker.exe` is not built yet, `build_installer.b
 Standalone scripts under `dev_tools/` are excluded from the runtime application and PyInstaller builds:
 - `dev_tools/check_db.py`: read-only SQLite diagnostics and CLI backup restore helper.
 - `dev_tools/dialog_stress.py`: modal dialog & window-focus stress harness.
-- `dev_tools/local_profile_migration.py`: explicit CLI-only migration tool (`--db`, `--config`, `--apply`; dry-run by default) for converting legacy pre-wallet database codes via a user-supplied JSON mapping.

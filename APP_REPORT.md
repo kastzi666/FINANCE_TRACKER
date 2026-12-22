@@ -35,7 +35,7 @@ The codebase follows a clean Model / Controller / View + Services separation:
   - `sidebar_state.py`: simplified Tk-free collapsible sidebar state (`collapsed`, `toggle()`, `set_collapsed()`, persistence callback; hover-overlay timer complexity removed in favor of the permanent clickable icon rail).
   - `shortcuts.py`: Tk-free central shortcut registry (`nav_combo`, `ShortcutRegistry`, Greek keysym aliases including `Greek_nu` for `Ctrl+N`, Windows hardware `keycode` fallback, and dynamic i18n help labels).
 - `view/widgets/`: `backup_dialog.py`, `charts.py`, `csv_import_dialog.py`, `datepicker.py`, `debt_strip.py`, `error_dialog.py`, `euro_entry.py`, `expense_amount_fields.py`, `filter_bar.py`, `history_tree.py`, `icon_button.py`, `mini_bars.py`, `multi_select.py`, `pager.py`, `popups.py`, `recurring_dialog.py`, `tooltip.py`, `utils.py` (includes `install_safe_focus()`, `btn_width()`, `menu_width()`), `wallet_picker.py`.
-- `dev_tools/`: `check_db.py`, `dialog_stress.py`, `local_profile_migration.py` (standalone developer scripts excluded from runtime and PyInstaller builds).
+- `dev_tools/`: `check_db.py`, `dialog_stress.py` (standalone developer scripts excluded from runtime and PyInstaller builds).
 - `tests/`: 28 test modules (**582** passing unit tests, `0` skipped) covering database, migrations, controllers, i18n & bilingual layout overlap checks (`test_i18n.py`), budgets/CSV/shortcuts/icons/upcoming projections (`test_stage1.py`, `test_stage2.py`, `test_stage3.py`), static installer safety (`test_installer.py`), exporter, charts, widgets, and views.
 
 ---
@@ -92,4 +92,3 @@ The SQLite schema is at **version 2** (`SEED_VERSION = 2`), using additive, back
 
 - User wallet PNG icons live in `wallet_icons/` next to `finance.db` and are independent of SQLite `.db` backup files. `assets/wallets/` provides the naming convention for optional bundled fallback icons without shipping brand logos.
 - `installer/FinanceTracker.iss` targets Windows (`x64compatible`) via Inno Setup 6; Linux users run from source or package with `./build.sh` (PyInstaller).
-- Legacy pre-wallet database migration remains an explicit offline CLI tool (`dev_tools/local_profile_migration.py`) and is never executed automatically at startup.

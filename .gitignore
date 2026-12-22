@@ -33,6 +33,15 @@ migration-profile.json
 Thumbs.db
 .idea/
 .vscode/
+
+# AI agents, rules, skills & local prompts
+.agents/
+.agent/
+.claude/
+AGENTS.md
 GEMINI.MD
 GEMINI.md
+CLAUDE.md
+UPGRADE_SPEC.md
+UPGRADE_SPEC.MD
 domi_fakelon.txt

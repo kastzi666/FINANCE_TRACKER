@@ -4,6 +4,7 @@ from datetime import date
 import customtkinter as ctk
 
 from controller.common import parse_date
+from services.currency import format_money
 from services.i18n import t
 from view import theme
 from view.widgets.datepicker import DateEntry
@@ -185,7 +186,7 @@ class RecurringDialog(_Dialog):
         if not option:
             self.expense_amounts.configure_fields()
             return
-        fixed_price = (format(option["unit_price"], ".2f").replace(".", ",") + " €"
+        fixed_price = (format_money(option["unit_price"])
                        if option["kind"] == "fixed" else None)
         extra = (t("rec.extra_amount_wallet", wallet=option["additional_wallet"])
                  if option.get("additional_wallet") else None)

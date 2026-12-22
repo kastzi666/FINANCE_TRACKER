@@ -8,6 +8,7 @@ from pathlib import Path
 
 import customtkinter as ctk
 
+from services.currency import format_money
 from services.i18n import t, tn
 from services.resources import remove_flat_background, resolve_wallet_icon_path
 from view import theme
@@ -98,7 +99,7 @@ class DashboardView(BaseView):
         frame.grid(row=row, column=column, sticky="ew", padx=(0 if column == 0 else 6, 6))
         ctk.CTkLabel(frame, text=title, anchor="w", text_color=theme.TEXT_MUTED
                      ).pack(anchor="w", padx=18, pady=(14, 2))
-        value = ctk.CTkLabel(frame, text="0,00 €", anchor="w",
+        value = ctk.CTkLabel(frame, text=format_money(0), anchor="w",
                              font=theme.font(22, "bold"), text_color=theme.TEXT)
         value.pack(anchor="w", padx=18, pady=(0, 14))
         subtitle = ctk.CTkLabel(frame, text="", anchor="w", justify="left", wraplength=260,
@@ -228,7 +229,7 @@ class DashboardView(BaseView):
                          font=theme.font(12), text_color=theme.TEXT_MUTED
                          ).pack(side="left", padx=(0, 6))
             marker = "⇄" if row["type"] == "transfer" else ("+" if row["type"] == "income" else "−")
-            amt_txt = f"{marker} {abs(row['amount']) / 100:.2f} €".replace(".", ",")
+            amt_txt = f"{marker} {format_money(abs(row['amount']) / 100)}"
             ctk.CTkLabel(line, text=amt_txt, anchor="e",
                          text_color=(theme.ACCENT_SOFT if row["type"] == "income"
                                      else theme.TEXT_MUTED),
@@ -256,7 +257,7 @@ class DashboardView(BaseView):
         if recurring is not None and hasattr(recurring, "upcoming"):
             upcoming = recurring.upcoming(UPCOMING_DAYS)
         if not isinstance(upcoming, dict) or "items" not in upcoming:
-            upcoming = {"items": [], "projected_net_cents": 0, "projected_net_text": "0,00 €"}
+            upcoming = {"items": [], "projected_net_cents": 0, "projected_net_text": format_money(0)}
 
         body = ctk.CTkFrame(self.upcoming_card, fg_color="transparent")
         body.grid(row=1, column=0, sticky="nsew", padx=16)
@@ -279,7 +280,7 @@ class DashboardView(BaseView):
                              ).pack(side="left", padx=(0, 6))
                 is_inc = item["kind"] == "income"
                 sign = "+" if is_inc else "−"
-                amt_txt = f"{sign} {abs(item['amount_cents']) / 100:.2f} €".replace(".", ",")
+                amt_txt = f"{sign} {format_money(abs(item['amount_cents']) / 100)}"
                 ctk.CTkLabel(line, text=amt_txt, anchor="e",
                              text_color=theme.ACCENT_SOFT if is_inc else theme.TEXT_MUTED,
                              font=theme.font(12, "bold")).pack(side="right", padx=(6, 0))
@@ -306,7 +307,7 @@ class DashboardView(BaseView):
         proj_cents = int(upcoming.get("projected_net_cents", 0))
         proj_color = theme.DANGER if proj_cents < 0 else theme.ACCENT_SOFT
         ctk.CTkLabel(
-            footer, text=upcoming.get("projected_net_text", "0,00 €"), anchor="e",
+            footer, text=upcoming.get("projected_net_text", format_money(0)), anchor="e",
             font=theme.font(13, "bold"), text_color=proj_color,
         ).grid(row=1, column=1, sticky="e")
 
@@ -329,7 +330,7 @@ class DashboardView(BaseView):
             items.append({"name": row["category"], "spent": int(round(row["amount"] * 100)),
                           "spent_text": row["amount_text"],
                           "limit": budget["limit"] * 100 if budget else None,
-                          "limit_text": budget and f"{budget['limit']:.2f} €".replace(".", ",")})
+                          "limit_text": budget and format_money(budget["limit"])})
         bars = MiniBars(self.category_card)
         bars.pack(fill="x", padx=16, pady=(0, 14))
         bars.set_items(items)

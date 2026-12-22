@@ -143,8 +143,8 @@ class TestExpenseViewEditSubcategory(DialogTestCase):
 
             # 1. Rename + change fixed price only (no property change -> choice has no "properties" key)
             def confirm_name_and_price(dlg_self):
+                self.assertFalse(hasattr(dlg_self, "group_name"))
                 self.assertEqual(dlg_self.name_entry.get(), "SPOTIFY")
-                self.assertEqual(dlg_self.group_name.get(), "Audio")
                 self.assertEqual(dlg_self.comment_hint.get(), "Monthly plan")
                 dlg_self.name_entry.delete(0, "end")
                 dlg_self.name_entry.insert(0, "SPOTIFY DUO")
@@ -161,9 +161,9 @@ class TestExpenseViewEditSubcategory(DialogTestCase):
             self.assertEqual(sub["group_name"], "Audio")
             self.assertEqual(sub["comment_hint"], "Monthly plan")
 
-            # 2. Clear group_name and set additional_wallet_id + comment_hint
+            # 2. Change additional_wallet_id + comment_hint -> stored group_name must survive untouched
             def confirm_properties(dlg_self):
-                dlg_self.group_name.delete(0, "end")
+                self.assertFalse(hasattr(dlg_self, "group_name"))
                 dlg_self.additional_wallet.set("Cash")
                 dlg_self.comment_hint.delete(0, "end")
                 dlg_self.comment_hint.insert(0, "Duo plan")
@@ -175,7 +175,7 @@ class TestExpenseViewEditSubcategory(DialogTestCase):
 
             sub = dict(app.db.get_subcategories(cat_id)[0])
             self.assertEqual(sub["additional_wallet_id"], w_extra)
-            self.assertIsNone(sub["group_name"])
+            self.assertEqual(sub["group_name"], "Audio")
             self.assertEqual(sub["comment_hint"], "Duo plan")
             self.assertNotEqual(w_main, w_extra)
 

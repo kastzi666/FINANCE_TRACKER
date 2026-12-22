@@ -27,6 +27,7 @@ from typing import Iterator, Optional
 from uuid import uuid4
 
 from model import constants as C
+from services.currency import strip_currency_symbols
 from services.i18n import t, tn
 
 APP_NAME = "FinanceTracker"
@@ -36,6 +37,7 @@ SEED_VERSION = 2          # schema user_version marker (2 = subcategory_budgets)
 BACKUP_KEEP = 3           # max pre-migration / pre-restore / pre-import backups retained per category
 AUTO_BACKUP_KEEP = 7      # daily automatic backups retained on shutdown (configurable via app_settings)
 MANUAL_BACKUP_KEEP = 10   # user-triggered manual backups retained
+_UNSET = object()         # sentinel distinguishing omitted optional arguments from explicit None
 
 class _TranslatedMap:
     """Read-only dict-like view over i18n keys, evaluated dynamically in the active language."""
@@ -100,7 +102,7 @@ def get_data_dir() -> Path:
 def to_cents(value) -> int:
     """Convert `'7,50'`, `7.5`, or `Decimal` to integer cents (`750`) using half-up `Decimal` rounding."""
     if isinstance(value, str):
-        value = value.replace(",", ".").replace("€", "").strip()
+        value = strip_currency_symbols(value).replace(",", ".").strip()
     return int((Decimal(str(value)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
@@ -325,10 +327,6 @@ INDEXES = {
 }
 _INDEX_SCRIPT = ";\n".join(sql for group in INDEXES.values() for sql in group) + ";"
 
-# Table DDL descriptors retained for table-rebuild helpers
-_PAYMENT_TABLES = (("income", _income_ddl, ()),
-                   ("expenses", _expenses_ddl, ()))
-
 def _schema() -> str:
     """Assemble the complete idempotent SQLite schema script."""
     return f"""
@@ -530,7 +528,7 @@ class Database:
             try:
                 self._backup_database("pre-schema")
             except Exception:
-                logger.exception("Αποτυχία δημιουργίας αντιγράφου πριν την αναβάθμιση")
+                logger.exception("Failed to create pre-schema upgrade backup")
                 raise ValueError(t("db.err_pre_upgrade_backup"))
         with self._conn() as conn:
             conn.executescript(_schema())
@@ -576,7 +574,7 @@ class Database:
                     iso = normalize_iso_date(str(raw))
                 except ValueError:
                     logger.warning(
-                        "Μη έγκυρη ημερομηνία %s=%r σε επαναλαμβανόμενο κανόνα %s",
+                        "Invalid date %s=%r in recurring rule %s",
                         col, raw, row["id"],
                     )
                     continue
@@ -691,10 +689,6 @@ class Database:
     def create_manual_backup(self) -> Path:
         """Create a timestamped user-requested backup, retaining the latest `MANUAL_BACKUP_KEEP`."""
         return self._backup_database("manual", MANUAL_BACKUP_KEEP)
-
-    def create_pre_upgrade_backup(self) -> Path:
-        """Create a safety snapshot prior to schema upgrades."""
-        return self._backup_database("pre-schema", BACKUP_KEEP)
 
     def create_pre_import_backup(self) -> Path:
         """Create a safety snapshot prior to bulk CSV import."""
@@ -1115,19 +1109,29 @@ class Database:
                 self._set_fixed_price_tx(c, sub_id, price)
 
     def update_subcategory_properties(self, sub_id: int, *, additional_wallet_id=None,
-                                     group_name=None, comment_hint=None) -> None:
-        """Update behavioral metadata (secondary wallet split, multi-item group, comment placeholder)."""
+                                     group_name=_UNSET, comment_hint=None) -> None:
+        """Update behavioral metadata (secondary wallet split, multi-item group, comment placeholder).
+
+        `group_name` is preserved untouched unless explicitly provided, so UI edits that no longer
+        expose the legacy group field never erase stored values.
+        """
         with self._conn() as c:
             sub = c.execute("SELECT * FROM subcategories WHERE id=?", (sub_id,)).fetchone()
             if sub is None:
                 raise ValueError(t("db.err_subcategory_missing"))
             if additional_wallet_id is not None:
                 self._validate_wallet(c, additional_wallet_id, "expense")
-            group_name = self._clean_name(group_name, "db.err_empty_group_name") if group_name else None
-            if group_name and (sub["fixed_price_cents"] is None or additional_wallet_id):
-                raise ValueError(t("db.err_group_requires_fixed_no_alloc"))
+            if group_name is _UNSET:
+                resolved_group_name = sub["group_name"]
+            else:
+                resolved_group_name = (
+                    self._clean_name(group_name, "db.err_empty_group_name")
+                    if group_name else None
+                )
+                if resolved_group_name and (sub["fixed_price_cents"] is None or additional_wallet_id):
+                    raise ValueError(t("db.err_group_requires_fixed_no_alloc"))
             c.execute("UPDATE subcategories SET additional_wallet_id=?, group_name=?, comment_hint=? "
-                      "WHERE id=?", (additional_wallet_id, group_name,
+                      "WHERE id=?", (additional_wallet_id, resolved_group_name,
                                     str(comment_hint or "").strip() or None, sub_id))
 
     def delete_subcategory(self, sub_id: int) -> None:
@@ -1457,12 +1461,6 @@ class Database:
     def get_subcategory(self, sub_id: int) -> Optional[sqlite3.Row]:
         with self._conn() as c:
             return c.execute("SELECT * FROM subcategories WHERE id=?", (sub_id,)).fetchone()
-
-    def get_expense_months(self) -> list[str]:
-        """Return distinct `'YYYY-MM'` months containing expenses (newest first)."""
-        with self._conn() as c:
-            return [r[0] for r in c.execute(
-                "SELECT DISTINCT strftime('%Y-%m', date) m FROM expenses ORDER BY m DESC")]
 
     def get_statistics_months(self) -> list[str]:
         """Return distinct `'YYYY-MM'` months across income, expenses, and debt repayments (newest first)."""
@@ -1798,15 +1796,6 @@ class Database:
         return rows, count, total
 
     # ---------- Opening balances & monthly budgets ----------
-    def set_opening_balance(self, wallet_id: str, cents: int) -> None:
-        with self._conn() as c:
-            row = c.execute("SELECT tracks_balance FROM wallets WHERE id=?", (wallet_id,)).fetchone()
-            if row is None:
-                raise ValueError(t("db.err_wallet_not_found"))
-            if not row["tracks_balance"]:
-                raise ValueError(t("db.err_opening_balance_tracked_only"))
-            c.execute("UPDATE wallets SET opening_balance_cents=? WHERE id=?", (int(cents), wallet_id))
-
     def correct_opening_balance(self, wallet_id: str, actual_cents: int) -> dict:
         """Reconcile a tracked wallet to `actual_cents` by adjusting `opening_balance_cents` by the delta."""
         with self._conn() as c:
@@ -1977,7 +1966,7 @@ class Database:
                     start = parse_iso_date(rule["start_date"])
                     end = parse_iso_date(rule["end_date"]) if rule["end_date"] else None
                 except (TypeError, ValueError):
-                    logger.warning("Μη έγκυρη ημερομηνία σε επαναλαμβανόμενο κανόνα %s", rule["id"])
+                    logger.warning("Invalid date in recurring rule %s", rule["id"])
                     continue
                 count = 0
                 while due <= today_obj and count < 366:
@@ -1988,7 +1977,7 @@ class Database:
                         source = c.execute("SELECT 1 FROM sources WHERE id=?", (rule["source_id"],)).fetchone() if rule["source_id"] else None
                         if (not wallet or not wallet["can_receive_income"] or wallet["role"] == C.ROLE_DEBT_SOURCE
                                 or not source or not rule["amount"] or rule["amount"] <= 0):
-                            logger.warning("Μη έγκυρος επαναλαμβανόμενος κανόνας εσόδων %s", rule["id"])
+                            logger.warning("Invalid recurring income rule %s", rule["id"])
                             break
                         c.execute("INSERT INTO income(date,source_id,amount,money_type) VALUES (?,?,?,?)",
                                   (due.isoformat(), rule["source_id"], rule["amount"], rule["wallet_id"]))
@@ -1997,7 +1986,7 @@ class Database:
                         sub = c.execute("SELECT * FROM subcategories WHERE id=?", (rule["subcategory_id"],)).fetchone() if rule["subcategory_id"] else None
                         if (not wallet or not wallet["can_pay_expenses"] or not sub
                                 or sub["category_id"] != rule["category_id"]):
-                            logger.warning("Μη έγκυρος επαναλαμβανόμενος κανόνας εξόδων %s", rule["id"])
+                            logger.warning("Invalid recurring expense rule %s", rule["id"])
                             break
                         if sub["fixed_price_cents"] is not None:
                             qty = rule["quantity"] or 1
@@ -2010,10 +1999,10 @@ class Database:
                         allocation = rule["additional_wallet_id"] or sub["additional_wallet_id"]
                         additional_c = rule["additional_amount"] or 0
                         if additional_c and (not allocation):
-                            logger.warning("Μη έγκυρη πρόσθετη κατανομή σε κανόνα %s", rule["id"])
+                            logger.warning("Invalid additional allocation in recurring rule %s", rule["id"])
                             break
                         if sub["fixed_price_cents"] is None and amount_c <= 0:
-                            logger.warning("Μη έγκυρο ποσό σε κανόνα %s", rule["id"])
+                            logger.warning("Invalid amount in recurring rule %s", rule["id"])
                             break
                         c.execute(
                             "INSERT INTO expenses(date,category_id,subcategory_id,payment_method,"

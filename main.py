@@ -20,7 +20,7 @@ import sys
 import threading
 from typing import Callable, Optional
 
-from services import app_logging, i18n
+from services import app_logging, currency, i18n
 from services.i18n import t
 from services.splash import SplashScreen
 
@@ -65,9 +65,9 @@ def _configure_windows_process() -> None:
             try:
                 call()
             except Exception:
-                log.debug("Αποτυχία ρύθμισης διεργασίας Windows", exc_info=True)
+                log.debug("Windows process configuration failed", exc_info=True)
     except Exception:
-        log.debug("Δεν φορτώθηκε το ctypes", exc_info=True)
+        log.debug("Failed to load ctypes", exc_info=True)
 
 
 def _open_splash() -> Optional[SplashScreen]:
@@ -84,7 +84,7 @@ def _open_splash() -> Optional[SplashScreen]:
     try:
         return SplashScreen(mode=mode)
     except Exception:
-        log.exception("Το splash δεν άνοιξε· συνεχίζουμε χωρίς αυτό")
+        log.exception("Splash screen failed to open; continuing without it")
         return None
 
 
@@ -101,6 +101,8 @@ class _Boot:
         self.theme_mode = "dark"
         self.i18n = None
         self.language = "en"
+        self.currency = None
+        self.currency_code = currency.DEFAULT_CURRENCY
         self.window_cls = None
         self.app = None
         self.error: Optional[BaseException] = None
@@ -121,7 +123,7 @@ class _Boot:
             import matplotlib.backends.backend_tkagg  # noqa: F401
             import matplotlib.figure                  # noqa: F401
         except Exception:
-            log.warning("Η προφόρτωση του matplotlib απέτυχε", exc_info=True)
+            log.warning("Matplotlib preload failed", exc_info=True)
 
     def _run(self) -> None:
         try:
@@ -134,11 +136,12 @@ class _Boot:
             self.app = AppController()                        # initializes DB schema and migrations
             generated = self.app.recurring.generate_due()
             if generated.ok and generated.data:
-                log.info("Δημιουργήθηκαν %s επαναλαμβανόμενες συναλλαγές", generated.data)
+                log.info("Generated %s recurring transaction(s)", generated.data)
             prefs = self.app.settings.get_preferences()
             self.language = i18n.set_language(prefs.get("language"))
+            self.currency_code = currency.set_currency(prefs.get("currency"))
             self.theme_mode = prefs["theme"]
-            self.i18n, self.theme, self.window_cls = i18n, theme, MainWindow
+            self.i18n, self.currency, self.theme, self.window_cls = i18n, currency, theme, MainWindow
             self._status(t("splash.loading_charts"))
             self._preload_charts()
         except BaseException as e:                            # captured and re-raised on the main thread
@@ -161,7 +164,7 @@ def _show_fatal(summary: str, log_path: Optional[str]) -> None:
         messagebox.showerror(t("splash.fatal_title"), text, parent=root)
         root.destroy()
     except Exception:
-        log.exception("Αδυναμία εμφάνισης διαλόγου σφάλματος εκκίνησης")
+        log.exception("Failed to display startup error dialog")
 
 
 def main() -> None:
@@ -186,6 +189,7 @@ def main() -> None:
         import customtkinter as ctk
 
         boot.i18n.set_language(boot.language)
+        boot.currency.set_currency(boot.currency_code)
         boot.theme.apply(boot.theme_mode)                      # must be applied before creating CTk root
         # Optional HiDPI scaling override (e.g. on Linux: FT_UI_SCALE=1.25 python main.py)
         scale = os.environ.get("FT_UI_SCALE")
@@ -195,12 +199,12 @@ def main() -> None:
         boot.window_cls(boot.app).mainloop()
     except Exception as exc:
         # Runtime UI callbacks are guarded inside MainWindow; only fatal startup errors reach here.
-        log.critical("Η εφαρμογή τερμάτισε λόγω σφάλματος", exc_info=True)
+        log.critical("Application terminated due to fatal error", exc_info=True)
         if splash is not None:
             splash.destroy()
         _show_fatal(f"{type(exc).__name__}: {exc}", log_path)
         sys.exit(1)
-    log.info("Κανονικός τερματισμός")
+    log.info("Normal shutdown")
 
 
 if __name__ == "__main__":

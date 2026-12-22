@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from services.currency import get_excel_format
 from services.i18n import t
 
 TYPE_INCOME = "income"
@@ -60,7 +61,7 @@ INCOME_CATEGORY = t("export.income_category")
 REPAYMENT_CATEGORY = t("export.repayment_category")
 COLUMNS = export_columns()
 COLUMN_WIDTHS = {"A": 13, "B": 28, "C": 26, "D": 12, "E": 12, "F": 20, "G": 40}
-MONEY_FORMAT = '#,##0.00 "€"'
+MONEY_FORMAT = get_excel_format("EUR")
 
 
 def _clean_cell(value: str | None) -> str | None:
@@ -102,6 +103,7 @@ def export_history(rows: list[dict], path, transfers: list[dict] | None = None,
 
     labels = export_labels()
     columns = export_columns(labels)
+    money_format = get_excel_format()
 
     path = Path(path)
     if path.suffix.lower() != ".xlsx":
@@ -122,7 +124,7 @@ def export_history(rows: list[dict], path, transfers: list[dict] | None = None,
     if ws.max_row > 1:
         for row in ws.iter_rows(min_row=2, max_row=ws.max_row, min_col=4, max_col=5):
             for cell in row:
-                cell.number_format = MONEY_FORMAT
+                cell.number_format = money_format
     if transfers is not None:
         ws_t = workbook.create_sheet(labels["sheet_transfers"])
         ws_t.append([
@@ -139,7 +141,7 @@ def export_history(rows: list[dict], path, transfers: list[dict] | None = None,
             ws_t.column_dimensions[chr(64+c)].width = [13, 20, 20, 12, 40][c-1]
         for row in ws_t.iter_rows(min_row=2, min_col=4, max_col=4):
             for cell in row:
-                cell.number_format = MONEY_FORMAT
+                cell.number_format = money_format
     if wallets is not None:
         ws_w = workbook.create_sheet(labels["sheet_wallets"])
         ws_w.append([labels["wallet_name"], labels["wallet_opening"], labels["wallet_balance"]])
@@ -152,7 +154,7 @@ def export_history(rows: list[dict], path, transfers: list[dict] | None = None,
             ws_w.column_dimensions[col].width = width
         for row in ws_w.iter_rows(min_row=2, min_col=2, max_col=3):
             for cell in row:
-                cell.number_format = MONEY_FORMAT
+                cell.number_format = money_format
     workbook.save(path)
     return path
 

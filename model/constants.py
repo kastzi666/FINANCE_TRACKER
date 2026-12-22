@@ -9,6 +9,7 @@ ROLE_BALANCE = "balance"
 
 DEFAULT_SETTINGS = {
     "language": "en",
+    "currency": "EUR",
     "theme": "dark",
     "initial_tab": "dashboard",
     "auto_backup": "true",

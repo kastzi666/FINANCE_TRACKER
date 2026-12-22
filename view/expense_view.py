@@ -313,7 +313,6 @@ class ExpenseView(HistoryView):
         prices = [(sid, t("expense.unit_price_label"), member["unit_price"])] if fixed else []
         properties = {
             "additional_wallet_id": member.get("additional_wallet_id"),
-            "group_name": member.get("group_name") or None,
             "comment_hint": member.get("comment_hint") or None,
         }
         choice = ask_edit_subcategory(

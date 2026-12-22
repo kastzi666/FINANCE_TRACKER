@@ -73,7 +73,7 @@ def apply_window_icon(win) -> None:
                     _linux_icon = ImageTk.PhotoImage(Image.open(asset_path("app.png")))
                 win.iconphoto(False, _linux_icon)
         except Exception:
-            log.debug("Δεν ορίστηκε εικονίδιο παραθύρου", exc_info=True)
+            log.debug("Failed to apply window icon", exc_info=True)
 
     apply()
     try:
@@ -93,14 +93,14 @@ def keep_visible(win, delays_ms: tuple = (20, 60, 150, 400, 1200)) -> None:
     def check() -> None:
         try:
             if win.winfo_exists() and win.state() == "withdrawn":
-                log.warning("Ο διάλογος %s είχε κρυφτεί (CustomTkinter)· επαναφέρθηκε", type(win).__name__)
+                log.warning("Dialog %s was unexpectedly hidden (CustomTkinter); restored", type(win).__name__)
                 win.deiconify()
                 win.lift()
                 win.focus_force()
                 if win.grab_current() is not win:
                     win.grab_set()
         except Exception:
-            log.debug("keep_visible: αποτυχία ελέγχου", exc_info=True)
+            log.debug("keep_visible check failed", exc_info=True)
 
     for ms in delays_ms:
         try:
@@ -128,7 +128,7 @@ def set_dark_titlebar(win, dark: bool = True) -> None:
                     hwnd, attribute, ctypes.byref(value), ctypes.sizeof(value)) == 0:
                 break
     except Exception:
-        log.debug("Δεν ορίστηκε σκούρα μπάρα τίτλου", exc_info=True)
+        log.debug("Failed to apply dark titlebar attribute", exc_info=True)
 
 
 def find_open_dialog(parent, dialog_class):
@@ -138,7 +138,7 @@ def find_open_dialog(parent, dialog_class):
             if isinstance(child, dialog_class) and child.winfo_exists():
                 return child
     except Exception:
-        log.debug("find_open_dialog: αποτυχία", exc_info=True)
+        log.debug("find_open_dialog check failed", exc_info=True)
     return None
 
 

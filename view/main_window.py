@@ -10,7 +10,7 @@ import customtkinter as ctk
 from controller.app_controller import AppController
 from controller.common import Result
 from controller.debt_controller import KIND_DEBT, KIND_SURPLUS
-from services import app_logging, i18n
+from services import app_logging, currency, i18n
 from services.i18n import t
 from view import icons, theme
 from view.base_view import BaseView
@@ -258,7 +258,7 @@ class MainWindow(ctk.CTk):
         try:
             self.app.settings.set_sidebar_collapsed(collapsed)
         except Exception:
-            log.exception("Αδυναμία αποθήκευσης κατάστασης sidebar")
+            log.exception("Failed to save sidebar state")
 
     def toggle_sidebar(self) -> None:
         self._sidebar_state.toggle()
@@ -288,6 +288,7 @@ class MainWindow(ctk.CTk):
             return
         prefs = self.app.settings.get_preferences()
         i18n.set_language(prefs.get("language"))
+        currency.set_currency(prefs.get("currency"))
         theme.apply(prefs["theme"])
         current = self._current or "dashboard"
         for child in self.winfo_children():
@@ -369,11 +370,12 @@ class MainWindow(ctk.CTk):
     def _after_restore(self, result: Result) -> None:
         """Rebuild all views (or the entire UI if theme/language changed) after restoring a backup
         so dropdowns, filters, preferences, and edit states match the restored database."""
-        log.info("Έγινε επαναφορά από backup")
+        log.info("Database restored from backup")
         prefs = self.app.settings.get_preferences()
         lang_changed = prefs.get("language") != i18n.get_language()
         theme_changed = prefs.get("theme") != theme.CURRENT_MODE
-        if lang_changed or theme_changed:
+        currency_changed = prefs.get("currency") != currency.get_currency()
+        if lang_changed or theme_changed or currency_changed:
             self._rebuild_ui_now()
         else:
             self._update_debt_badge()
@@ -454,7 +456,7 @@ class MainWindow(ctk.CTk):
 
         Always logs the full traceback and opens at most one modal error dialog at a time.
         """
-        log.error("Απρόβλεπτο σφάλμα στο UI", exc_info=(exc_type, exc, tb))
+        log.error("Unhandled UI callback error", exc_info=(exc_type, exc, tb))
         if self._error_dialog_open:
             return
         self._error_dialog_open = True
@@ -463,20 +465,20 @@ class MainWindow(ctk.CTk):
                               on_close=self._on_error_dialog_closed)
         except Exception:                                   # never allow the error handler itself to crash
             self._error_dialog_open = False
-            log.exception("Αδυναμία εμφάνισης του διαλόγου σφάλματος")
+            log.exception("Failed to display error dialog")
 
     def _on_error_dialog_closed(self) -> None:
         self._error_dialog_open = False
 
     def _raise_test_error(self) -> None:
         """`Ctrl+Shift+F12`: raise a synthetic error to verify logging and the crash dialog."""
-        raise RuntimeError("Δοκιμαστικό σφάλμα (Ctrl+Shift+F12) - δεν είναι πραγματικό πρόβλημα")
+        raise RuntimeError("Test error (Ctrl+Shift+F12) - synthetic diagnostic exception")
 
     def _on_close(self) -> None:
-        log.info("Κλείσιμο εφαρμογής")
+        log.info("Closing application")
         res = self.app.auto_backup_on_exit()         # guaranteed never to raise
         if res.ok:
-            log.info("Αυτόματο backup: %s", res.data)
+            log.info("Automatic backup created: %s", res.data)
         else:
             log.error(res.message)
         self.quit()          # exit mainloop explicitly (required when Matplotlib TkAgg figures exist)

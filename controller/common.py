@@ -10,6 +10,7 @@ from functools import wraps
 from typing import Any, Callable, Optional
 
 from model.database import to_cents
+from services.currency import format_money, strip_currency_symbols
 from services.i18n import t
 
 log = logging.getLogger("financetracker.controller")
@@ -57,7 +58,7 @@ def safe(fn: Callable) -> Callable:
             log.warning("%s: %s", fn.__qualname__, e)
             return Result.fail(t("common.err_file_permission"))
         except sqlite3.Error as e:
-            log.exception("Σφάλμα βάσης στο %s", fn.__qualname__)
+            log.exception("Database error in %s", fn.__qualname__)
             return Result.fail(t("common.err_database", error=e))
     return wrapper
 
@@ -77,8 +78,8 @@ class ChangeNotifier:
 
 # ---------- Input parsing (UI strings -> validated domain values) ----------
 def parse_amount(text: str, *, allow_empty: bool = False) -> Decimal:
-    """Parse `'7,50'`, `'7.50'`, or `'€7,5'` into a non-negative finite `Decimal`."""
-    text = (text or "").replace("€", "").replace(",", ".").strip()
+    """Parse `'7,50'`, `'7.50'`, or currency-prefixed strings into a non-negative finite `Decimal`."""
+    text = strip_currency_symbols(text or "").replace(",", ".").strip()
     if not text:
         if allow_empty:
             return Decimal(0)
@@ -145,9 +146,8 @@ def fetch_page(query: Callable[[int, int], tuple[list, int, int]], page: int, pa
 
 # ---------- Display formatting ----------
 def format_eur(value: float) -> str:
-    """Format `1234.5` as `'1.234,50 €'` (European thousands dot and decimal comma)."""
-    s = f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"{s} €"
+    """Format a monetary amount using the active currency (thin wrapper around `format_money`)."""
+    return format_money(value)
 
 
 def format_date_gr(iso: str) -> str:

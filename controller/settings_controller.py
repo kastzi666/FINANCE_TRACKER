@@ -6,6 +6,7 @@ from pathlib import Path
 from controller.common import ChangeNotifier, Result, safe, format_eur
 from model import constants as C
 from model.database import Database, from_cents, to_cents
+from services.currency import CURRENCIES, DEFAULT_CURRENCY
 from services.i18n import LANGUAGES, t
 
 
@@ -60,10 +61,15 @@ class SettingsController:
         allowed_tabs = {"dashboard", "income", "expenses", "transfers", "stats", "debt", "settings"}
         if values.get("theme") not in {"dark", "light"}:
             raise ValueError(t("settings.err_invalid_theme"))
-        current_lang = self.db.get_settings().get("language", "en")
+        current_settings = self.db.get_settings()
+        current_lang = current_settings.get("language", "en")
         language = values.get("language", current_lang)
         if language not in LANGUAGES:
             raise ValueError(t("settings.err_invalid_language"))
+        current_currency = current_settings.get("currency", DEFAULT_CURRENCY)
+        currency_code = values.get("currency", current_currency)
+        if currency_code not in CURRENCIES:
+            raise ValueError(t("settings.err_invalid_currency"))
         if values.get("initial_tab") not in allowed_tabs:
             raise ValueError(t("settings.err_invalid_tab"))
         try:
@@ -74,6 +80,7 @@ class SettingsController:
             raise ValueError(t("settings.err_invalid_retention"))
         normalized = {
             "language": language,
+            "currency": currency_code,
             "theme": values["theme"],
             "initial_tab": values["initial_tab"],
             "auto_backup": "true" if values.get("auto_backup") == "true" else "false",

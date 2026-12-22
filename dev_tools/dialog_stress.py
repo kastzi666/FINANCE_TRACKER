@@ -46,7 +46,7 @@ class _HealCounter(logging.Handler):
         self.count = 0
 
     def emit(self, record):
-        if "είχε κρυφτεί" in record.getMessage():
+        if "unexpectedly hidden" in record.getMessage():
             self.count += 1
 
 

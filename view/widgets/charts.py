@@ -11,6 +11,7 @@ import textwrap
 import customtkinter as ctk
 
 from controller.common import format_eur
+from services.currency import format_money
 from services.i18n import t
 from view import theme
 
@@ -260,7 +261,7 @@ class MonthComparisonChart(ctk.CTkFrame):
             ax.tick_params(colors=theme.TEXT_MUTED, axis="y", labelsize=9, pad=6)
             from matplotlib.ticker import FuncFormatter
             ax.xaxis.set_major_formatter(FuncFormatter(
-                lambda value, _: f"{value:,.0f} €".replace(",", "X").replace(".", ",").replace("X", ".")))
+                lambda value, _: format_money(value, decimals=0)))
             self.figure.subplots_adjust(left=left_margin, right=0.98, top=0.82, bottom=0.07)
         self.canvas.draw_idle()
 
