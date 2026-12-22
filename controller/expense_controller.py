@@ -72,6 +72,10 @@ class ExpenseController:
             options.append(self._subcategory_option(s))
         return options
 
+    def get_all_subcategories_by_id(self) -> dict[int, dict]:
+        """Return every subcategory across all categories indexed by subcategory id."""
+        return {row["id"]: dict(row) for row in self.db.get_all_subcategories()}
+
     def _subcategory_option(self, row) -> dict:
         name = row["name"]
         wallet_id = row["additional_wallet_id"]

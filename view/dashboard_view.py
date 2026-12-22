@@ -140,7 +140,7 @@ class DashboardView(BaseView):
                 cell.grid_columnconfigure(0, weight=1)
                 wallet_id = wallet.get("id")
                 icon_path = (resolve_wallet_icon_path(
-                    self.app.db.db_path, wallet_id, wallet["name"]) if wallet_id else None)
+                    self.app.db_path, wallet_id, wallet["name"]) if wallet_id else None)
                 text_right_pad = 68 if icon_path is not None else 8
                 name_lbl = ctk.CTkLabel(
                     cell, text=wallet["name"], anchor="w", justify="left", wraplength=180,
@@ -190,7 +190,7 @@ class DashboardView(BaseView):
             self.wallets_frame.grid_columnconfigure(column, weight=1, uniform="wallet")
         self._refresh_latest()
         self._refresh_upcoming()
-        self._refresh_categories(current_month)
+        self._refresh_categories(current_month, data)
 
     @staticmethod
     def _bind_wrap(card: ctk.CTkFrame, label: ctk.CTkLabel, margin: int = 32) -> None:
@@ -311,7 +311,8 @@ class DashboardView(BaseView):
             font=theme.font(13, "bold"), text_color=proj_color,
         ).grid(row=1, column=1, sticky="e")
 
-    def _refresh_categories(self, year_month: str) -> None:
+    def _refresh_categories(self, year_month: str, data: dict | None = None) -> None:
+        """Render the top-6 category spending bars, reusing `data` from `refresh()` when supplied."""
         from view.widgets.mini_bars import MiniBars
         for child in self.category_card.winfo_children():
             child.destroy()
@@ -322,7 +323,8 @@ class DashboardView(BaseView):
         )
         hdr.pack(anchor="w", padx=16, pady=(14, 8))
         self._bind_wrap(self.category_card, hdr)
-        data = self.app.stats.get_dashboard(year_month)
+        if data is None:
+            data = self.app.stats.get_dashboard(year_month)
         budgets = {r["category_id"]: r for r in self.app.budgets.list_budgets(year_month)}
         items = []
         for row in sorted(data["breakdown"], key=lambda r: r["amount"], reverse=True)[:6]:

@@ -72,6 +72,11 @@ class DashboardWalletTileTests(unittest.TestCase):
         ]
         self.assertEqual(date_labels, ["04/03/2026"])
 
+    def test_refresh_queries_dashboard_stats_once(self):
+        self.app.stats.get_dashboard.reset_mock()
+        self.dashboard.refresh()
+        self.assertEqual(self.app.stats.get_dashboard.call_count, 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

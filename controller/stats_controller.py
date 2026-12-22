@@ -21,6 +21,14 @@ class StatsController:
         """Return `'YYYY-MM'` months with recorded transactions or repayments, newest first."""
         return self.db.get_statistics_months()
 
+    def get_full_history(self, year_month: Optional[str] = None) -> list[dict]:
+        """Return unified history rows for export, optionally filtered to `'YYYY-MM'`."""
+        rows = self.db.get_full_history()
+        if year_month:
+            prefix = f"{year_month}-"
+            rows = [row for row in rows if row["date"].startswith(prefix)]
+        return rows
+
     def get_month_comparison(self, month_a: str, month_b: str) -> dict:
         def breakdown(month):
             rows = self.db.get_category_breakdown(month)

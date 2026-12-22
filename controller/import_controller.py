@@ -43,10 +43,8 @@ class ImportController:
 
     # ---------- helpers ----------
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db.db_path)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys=ON")
-        return conn
+        """Open a configured SQLite connection via `Database`'s public connection factory."""
+        return self.db.open_connection()
 
     @staticmethod
     def _catalog(conn) -> dict:
@@ -295,7 +293,7 @@ class ImportController:
             raise ValueError(t("csv.err_no_rows_selected"))
         skipped = sum(1 for r in plan["rows"] if r["status"] == "duplicate" and r["index"] not in include)
         errors = sum(1 for r in plan["rows"] if r["status"] == "error")
-        backup = self.db._backup_database("pre-import")
+        backup = self.db.create_pre_import_backup()
         created = {"source": {}, "category": {}, "subcategory": {}}
         conn = self._connect()
         try:

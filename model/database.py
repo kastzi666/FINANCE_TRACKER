@@ -483,14 +483,23 @@ class Database:
         self._initialize_seed_version()
 
     # ---------- Connection lifecycle ----------
-    @contextmanager
-    def _conn(self) -> Iterator[sqlite3.Connection]:
-        """Yield a short-lived connection with foreign keys and custom `fold()` registered;
-        commits on clean exit, rolls back on exception, and always closes."""
+    def open_connection(self) -> sqlite3.Connection:
+        """Open a configured SQLite connection with `Row` factory, foreign keys, and `fold()` UDF.
+
+        Callers are responsible for committing/rolling back and closing the returned connection
+        (e.g. via `contextlib.closing`). Internal repository methods prefer `_conn()`.
+        """
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         conn.create_function("fold", 1, fold_text, deterministic=True)   # accent-insensitive search UDF
+        return conn
+
+    @contextmanager
+    def _conn(self) -> Iterator[sqlite3.Connection]:
+        """Yield a short-lived connection with foreign keys and custom `fold()` registered;
+        commits on clean exit, rolls back on exception, and always closes."""
+        conn = self.open_connection()
         try:
             yield conn
             conn.commit()
@@ -678,6 +687,10 @@ class Database:
                              list(C.DEFAULT_SETTINGS.items()))
 
     # ---------- Backups (public API) ----------
+    def backup_folder(self) -> Path:
+        """Return the directory where database backup snapshots are stored."""
+        return self.db_path.parent / "backups"
+
     def create_auto_backup(self) -> Path:
         """Create/overwrite today's automatic shutdown backup, retaining the configured day count."""
         try:
@@ -952,6 +965,11 @@ class Database:
         with self._conn() as c:
             return c.execute("SELECT * FROM subcategories WHERE category_id=? ORDER BY id",
                              (category_id,)).fetchall()
+
+    def get_all_subcategories(self) -> list[sqlite3.Row]:
+        """Return every subcategory across all categories ordered by id."""
+        with self._conn() as c:
+            return c.execute("SELECT * FROM subcategories ORDER BY id").fetchall()
 
     def add_category(self, name: str) -> int:
         name = " ".join((name or "").split())             # collapse consecutive whitespace
@@ -2162,7 +2180,60 @@ class Database:
                           "VALUES (?,?,?,?,?,?)", tuple(snapshot.get(k) for k in cols))
             return int(snapshot["id"])
 
-    # ---------- Export ----------
+    # ---------- Dashboard / Export ----------
+    def get_latest_transactions(self, limit: int = 5) -> list[dict]:
+        """Return the `limit` most recent income, expense, and transfer entries in a single bounded query.
+
+        Ordered by `(date DESC, id DESC)`, breaking same-date/same-id ties in the stable order
+        income -> expense -> transfer to match the historical Python sort.
+        """
+        bound = int(limit)
+        if bound <= 0:
+            return []
+        with self._conn() as c:
+            rows = c.execute(
+                """
+                SELECT date, id, type, label, amount, signed
+                FROM (
+                    SELECT i.date AS date,
+                           i.id AS id,
+                           'income' AS type,
+                           s.name AS label,
+                           i.amount AS amount,
+                           i.amount AS signed,
+                           0 AS type_rank
+                    FROM income i
+                    JOIN sources s ON s.id = i.source_id
+                    UNION ALL
+                    SELECT e.date AS date,
+                           e.id AS id,
+                           'expense' AS type,
+                           sub.name AS label,
+                           (e.amount + e.additional_amount) AS amount,
+                           -(e.amount + e.additional_amount) AS signed,
+                           1 AS type_rank
+                    FROM expenses e
+                    JOIN categories cat ON cat.id = e.category_id
+                    JOIN subcategories sub ON sub.id = e.subcategory_id
+                    UNION ALL
+                    SELECT t.date AS date,
+                           t.id AS id,
+                           'transfer' AS type,
+                           (wf.name || ' ⇄ ' || wt.name) AS label,
+                           t.amount AS amount,
+                           0 AS signed,
+                           2 AS type_rank
+                    FROM transfers t
+                    JOIN wallets wf ON wf.id = t.from_wallet_id
+                    JOIN wallets wt ON wt.id = t.to_wallet_id
+                )
+                ORDER BY date DESC, id DESC, type_rank ASC
+                LIMIT ?
+                """,
+                (bound,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
     def get_full_history(self) -> list[dict]:
         """Return unified income, expense, and repayment history with stable English keys:
         `date`, `type`, `category`, `subcategory`, `amount` (float euros), `wallet`, `comment`."""

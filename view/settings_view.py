@@ -385,13 +385,8 @@ class SettingsView(BaseView):
             hover_color=theme.WARNING if dirty else theme.ACCENT_HOVER)
 
     def _load_wallets(self, select_id: str | None = None) -> None:
-        wallets = self.app.settings.get_wallets()
-        balances = {wallet["id"]: wallet["balance"]
-                    for wallet in self.app.db.get_balances()["wallets"]}
-        self._wallets_by_id = {
-            wallet["id"]: {**wallet, "balance": balances.get(wallet["id"], 0)}
-            for wallet in wallets
-        }
+        wallets = self.app.settings.get_wallets_with_balances()
+        self._wallets_by_id = {wallet["id"]: wallet for wallet in wallets}
         for child in self.wallet_list.winfo_children():
             child.destroy()
         self._wallet_buttons.clear()
@@ -403,7 +398,7 @@ class SettingsView(BaseView):
             balance_text = format_eur(wallet["balance"])
             excluded = (not wallet["included_in_net"] or wallet["role"] == C.ROLE_DEBT_SOURCE)
             content = wallet_list_row_content(wallet["name"], preset_label, balance_text, excluded)
-            image = resolve_wallet_icon(self.app.db.db_path, wallet_id, wallet["name"])
+            image = resolve_wallet_icon(self.app.db_path, wallet_id, wallet["name"])
             if image is not None:
                 self._wallet_images.append(image)
             row = ctk.CTkFrame(self.wallet_list, height=72, corner_radius=8,
@@ -779,10 +774,7 @@ class SettingsView(BaseView):
         wallets = {row["id"]: dict(row) for row in self.app.settings.get_wallets()}
         sources = {sid: name for sid, name in self.app.income.get_form_data()["sources"]}
         categories = {cid: name for cid, name in self.app.expenses.get_form_data()["categories"]}
-        subcategories = {}
-        for category_id in categories:
-            for row in self.app.db.get_subcategories(category_id):
-                subcategories[row["id"]] = dict(row)
+        subcategories = self.app.expenses.get_all_subcategories_by_id()
         for rule in rules:
             subcategory = None
             if rule["kind"] == "income":

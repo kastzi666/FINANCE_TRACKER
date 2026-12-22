@@ -35,7 +35,7 @@ class BackupDialog(_Dialog):
                      text_color=theme.TEXT_MUTED,
                      text=t("backup.subtitle", keep=keep)
                      ).pack(anchor="w", pady=(4, 12))
-        folder = self._app.db.db_path.parent / "backups"
+        folder = self._app.get_backup_folder()
         ctk.CTkLabel(body, text=t("backup.folder_line", folder=folder), anchor="w", wraplength=520,
                      text_color=theme.TEXT_MUTED, font=theme.font(11)).pack(anchor="w", pady=(0, 8))
 
@@ -110,7 +110,7 @@ class BackupDialog(_Dialog):
         self._reload()
 
     def _open_folder(self) -> None:
-        folder = self._app.db.db_path.parent / "backups"
+        folder = self._app.get_backup_folder()
         folder.mkdir(parents=True, exist_ok=True)
         try:
             if os.name == "nt":

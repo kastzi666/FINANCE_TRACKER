@@ -139,10 +139,7 @@ class StatsView(BaseView):
         if not path:
             return
         selected_month = self._selected_month()
-        rows = self.app.db.get_full_history()
-        if selected_month:
-            rows = [row for row in rows
-                    if row["date"].startswith(f"{selected_month}-")]
+        rows = self.app.stats.get_full_history(selected_month)
         notify_result(self, self.app.export_history_rows(path, rows))
 
     # ---------- Keyboard shortcut hooks ----------

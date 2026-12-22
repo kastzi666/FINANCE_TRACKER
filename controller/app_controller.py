@@ -36,6 +36,16 @@ class AppController:
         self.recurring = RecurringController(self.db, self.notifier)
         self.importer = ImportController(self.db, self.notifier)
 
+    @property
+    def db_path(self) -> Path:
+        """Read-only path to the active SQLite database file (for asset resolution in views)."""
+        return self.db.db_path
+
+    @property
+    def data_dir(self) -> Path:
+        """Read-only directory containing the active database and companion assets."""
+        return self.db.db_path.parent
+
     @staticmethod
     def default_export_name() -> str:
         return f"finance_export_{date.today().isoformat()}.xlsx"
@@ -56,23 +66,7 @@ class AppController:
 
     def get_latest_transactions(self, limit: int = 5) -> list[dict]:
         """Return the `limit` most recent income, expense, and transfer entries for the dashboard."""
-        income = [dict(r) for r in self.db.get_income()]
-        expenses = [dict(r) for r in self.db.get_expenses()]
-        transfers = [dict(r) for r in self.db.get_transfers()]
-        rows = []
-        for r in income:
-            rows.append({"date": r["date"], "id": r["id"], "type": "income",
-                         "label": r["source"], "amount": r["amount"], "signed": r["amount"]})
-        for r in expenses:
-            rows.append({"date": r["date"], "id": r["id"], "type": "expense",
-                         "label": r["subcategory"], "amount": r["amount"] + r["additional_amount"],
-                         "signed": -(r["amount"] + r["additional_amount"])})
-        for r in transfers:
-            rows.append({"date": r["date"], "id": r["id"], "type": "transfer",
-                         "label": f"{r['from_wallet']} ⇄ {r['to_wallet']}",
-                         "amount": r["amount"], "signed": 0})
-        rows.sort(key=lambda r: (r["date"], r["id"]), reverse=True)
-        return rows[:limit]
+        return self.db.get_latest_transactions(limit)
 
     def get_net_available_explanation(self) -> str:
         """Build a concise formula caption showing which wallets (and debt) compose net available funds."""
@@ -128,6 +122,10 @@ class AppController:
     # ------------------------------------------------------------------
     #  Database backups
     # ------------------------------------------------------------------
+    def get_backup_folder(self) -> Path:
+        """Return the active directory where database backups are stored."""
+        return self.db.backup_folder()
+
     def auto_backup_on_exit(self) -> Result:
         """Run automatic daily backup during window shutdown if enabled.
 

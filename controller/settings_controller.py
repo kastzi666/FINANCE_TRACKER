@@ -28,6 +28,14 @@ class SettingsController:
     def get_wallets(self) -> list[dict]:
         return [dict(row) for row in self.db.get_wallets()]
 
+    def get_wallets_with_balances(self) -> list[dict]:
+        """Return all wallet definitions enriched with their live float balance."""
+        wallets = self.get_wallets()
+        balances = {wallet["id"]: wallet["balance"]
+                    for wallet in self.db.get_balances()["wallets"]}
+        return [{**wallet, "balance": balances.get(wallet["id"], 0)}
+                for wallet in wallets]
+
     def get_wallet_preset(self, wallet: dict) -> str:
         role = C.ROLE_DEBT_SOURCE if wallet.get("role") == C.ROLE_DEBT_SOURCE else "balance"
         flags = (int(wallet.get("can_receive_income", 0)),
