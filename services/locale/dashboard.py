@@ -9,6 +9,10 @@ STRINGS: dict[str, tuple[str, str]] = {
         "Δεν υπάρχουν λογαριασμοί ακόμη. Πρόσθεσέ τους από τις Ρυθμίσεις.",
         "No accounts yet. Add them in Settings.",
     ),
+    "dashboard.add_first_account_btn": (
+        "Πρόσθεσε τον πρώτο σου λογαριασμό",
+        "Add your first account",
+    ),
     "dashboard.latest_title": ("Τελευταίες συναλλαγές", "Recent transactions"),
     "dashboard.latest_empty": (
         "Δεν υπάρχουν συναλλαγές ακόμα.",

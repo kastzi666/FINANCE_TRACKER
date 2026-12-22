@@ -102,20 +102,41 @@ class IncomeView(HistoryView):
         self.amount.grid(row=2, column=2, sticky="w", padx=16, pady=(2, 12))
         self.amount.entry.bind("<Return>", lambda e: self._save())
 
+        self.no_sources_bar = ctk.CTkFrame(card, fg_color="transparent")
+        ctk.CTkLabel(
+            self.no_sources_bar, text=t("income.no_sources_hint"), anchor="w",
+            font=theme.font(12), text_color=theme.TEXT_MUTED,
+        ).grid(row=0, column=0, sticky="w", padx=(0, 10))
+        add_src_txt = t("income.add_source_cta_btn")
+        self.add_source_cta_btn = ctk.CTkButton(
+            self.no_sources_bar, text=add_src_txt,
+            width=btn_width(add_src_txt, min_w=120), height=28, corner_radius=8,
+            fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+            text_color=theme.ON_ACCENT, command=self._open_manage_sources,
+        )
+        self.add_source_cta_btn.grid(row=0, column=1, sticky="w")
+
         # --- Row 2: Destination wallet ---
-        caption(t("common.wallet"), 0, row=3)
+        caption(t("common.wallet"), 0, row=4)
 
         self.money_picker = WalletPicker(
             card, self._money_types, selected=self._default_money)
         self.money_var = ctk.StringVar(value=self._default_money)
-        self.money_picker.grid(row=4, column=0, columnspan=3, sticky="w",
+        self.money_picker.grid(row=5, column=0, columnspan=3, sticky="w",
                                padx=16, pady=(4, 14))
         if not self._money_types:
             ctk.CTkLabel(self.money_picker, text=t("income.no_wallets_hint"),
-                         text_color=theme.TEXT_MUTED).grid(row=0, column=0, sticky="w")
+                         text_color=theme.TEXT_MUTED).grid(row=0, column=0, sticky="w", padx=(0, 10))
+            settings_txt = t("form.go_to_settings_accounts_btn")
+            ctk.CTkButton(
+                self.money_picker, text=settings_txt,
+                width=btn_width(settings_txt, min_w=120), height=28, corner_radius=8,
+                fg_color=theme.CARD_ALT, hover_color=theme.HOVER, text_color=theme.TEXT,
+                command=self._open_new_wallet,
+            ).grid(row=0, column=1, sticky="w")
 
         self.form_error = FormError(card)
-        self.form_error.grid(row=5, column=0, columnspan=3, sticky="ew", padx=16, pady=(0, 10))
+        self.form_error.grid(row=6, column=0, columnspan=3, sticky="ew", padx=16, pady=(0, 10))
         self.form_error.clear()
 
         actions = ctk.CTkFrame(card, fg_color="transparent")
@@ -188,6 +209,17 @@ class IncomeView(HistoryView):
             wanted_id = self._last_defaults()["source_id"]
         chosen = next((n for sid, n in sources if sid == wanted_id), None)
         self.source_box.set(chosen or (names[0] if names else ""))
+        if hasattr(self, "no_sources_bar"):
+            if sources:
+                self.no_sources_bar.grid_remove()
+            else:
+                self.no_sources_bar.grid(row=3, column=0, columnspan=3, sticky="w", padx=16, pady=(0, 10))
+
+    def _open_new_wallet(self) -> None:
+        """Navigate to Settings with the new-account form ready."""
+        top = self.winfo_toplevel()
+        if hasattr(top, "open_new_wallet"):
+            top.open_new_wallet()
 
     def _selected_source_id(self) -> Optional[int]:
         return self._source_ids.get(self.source_box.get())

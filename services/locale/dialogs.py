@@ -312,4 +312,28 @@ STRINGS: dict[str, tuple[str, str]] = {
         "Rows with errors: {errors}",
     ),
     "csv_dlg.done_title": ("Η εισαγωγή ολοκληρώθηκε", "Import completed"),
+
+    # view/widgets/about_dialog.py
+    "about.title": ("Σχετικά & Διαγνωστικά", "About & Diagnostics"),
+    "about.version_line": ("Έκδοση {version}", "Version {version}"),
+    "about.lbl_python": ("Python", "Python"),
+    "about.lbl_os": ("Λειτουργικό σύστημα", "Operating system"),
+    "about.lbl_ctk": ("CustomTkinter", "CustomTkinter"),
+    "about.lbl_prefs": ("Γλώσσα / Θέμα / Νόμισμα", "Language / Theme / Currency"),
+    "about.lbl_schema": ("Έκδοση σχήματος βάσης", "Database schema version"),
+    "about.lbl_db_size": ("Μέγεθος βάσης", "Database size"),
+    "about.lbl_backups": ("Αριθμός αντιγράφων", "Backups count"),
+    "about.lbl_data_dir": ("Φάκελος δεδομένων", "Data folder"),
+    "about.lbl_log_dir": ("Φάκελος καταγραφών", "Log folder"),
+    "about.copy_btn": ("Αντιγραφή διαγνωστικών", "Copy diagnostics"),
+    "about.open_data_btn": ("Φάκελος δεδομένων", "Open data folder"),
+    "about.open_logs_btn": ("Φάκελος καταγραφών", "Open log folder"),
+    "about.copied_toast": (
+        "Τα διαγνωστικά αντιγράφηκαν στο πρόχειρο",
+        "Diagnostics copied to clipboard",
+    ),
+    "about.privacy_note": (
+        "Η αναφορά διαγνωστικών περιλαμβάνει μόνο εκδόσεις, ρυθμίσεις και πλήθος εγγραφών — ποτέ ονόματα, ποσά ή σχόλια.",
+        "The diagnostics report includes only versions, settings, and row counts — never names, amounts, or comments.",
+    ),
 }

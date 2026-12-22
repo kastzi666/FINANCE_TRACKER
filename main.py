@@ -101,25 +101,40 @@ def _configure_windows_process() -> None:
         log.debug("Failed to load ctypes", exc_info=True)
 
 
-def _peek_startup_prefs(db_file: Path) -> str:
-    """Best-effort read-only peek of language and theme from `db_file`; returns theme mode."""
+def _peek_startup_prefs(db_file: Path, *, first_run: bool = False) -> tuple[str, str]:
+    """Best-effort read-only peek of language and theme from `db_file`; returns `(mode, lang)`.
+
+    On first run (when `db_file` does not exist yet), detects the OS locale language instead of
+    reading from SQLite so the splash screen matches the user's system language immediately.
+    """
     mode = "dark"
+    lang = i18n.DEFAULT_LANGUAGE
     try:
-        i18n.set_language(i18n.peek_language(db_file))
+        lang = i18n.detect_os_language() if first_run else i18n.peek_language(db_file)
+        i18n.set_language(lang)
         mode = i18n.peek_theme(db_file)
     except Exception:
         log.debug("Startup prefs peek failed; using defaults", exc_info=True)
-    return mode
+    return mode, lang
 
 
-def _open_splash(db_file: Path) -> tuple[Optional[SplashScreen], str]:
-    """Best-effort splash creation after peeking stored language/theme; returns `(splash, mode)`."""
-    mode = _peek_startup_prefs(db_file)
+def apply_first_run_language(app, *, first_run: bool, detected_lang: Optional[str] = None) -> Optional[str]:
+    """Persist the OS-detected language into `app_settings` only when the DB did not exist before boot."""
+    if not first_run:
+        return None
+    lang = detected_lang if detected_lang in i18n.LANGUAGES else i18n.detect_os_language()
+    app.db.set_settings({"language": lang})
+    return lang
+
+
+def _open_splash(db_file: Path, *, first_run: bool = False) -> tuple[Optional[SplashScreen], str, str]:
+    """Best-effort splash creation after peeking stored language/theme; returns `(splash, mode, lang)`."""
+    mode, lang = _peek_startup_prefs(db_file, first_run=first_run)
     try:
-        return SplashScreen(mode=mode), mode
+        return SplashScreen(mode=mode), mode, lang
     except Exception:
         log.exception("Splash screen failed to open; continuing without it")
-        return None, mode
+        return None, mode, lang
 
 
 class _Boot:
@@ -129,9 +144,18 @@ class _Boot:
     and short-lived per-operation SQLite connections.
     """
 
-    def __init__(self, status: Callable[[str], None], db_path: Optional[Path] = None):
+    def __init__(
+        self,
+        status: Callable[[str], None],
+        db_path: Optional[Path] = None,
+        *,
+        first_run: bool = False,
+        first_run_lang: Optional[str] = None,
+    ):
         self._status = status
         self._db_path = db_path
+        self._first_run = first_run
+        self._first_run_lang = first_run_lang
         self.theme = None
         self.theme_mode = "dark"
         self.i18n = None
@@ -185,6 +209,9 @@ class _Boot:
 
             from controller.app_controller import AppController
             self.app = AppController(self._db_path)          # initializes DB schema and migrations
+            apply_first_run_language(
+                self.app, first_run=self._first_run, detected_lang=self._first_run_lang
+            )
 
             startup_backup = self.app.auto_backup_on_start()
             if startup_backup.ok and startup_backup.data:
@@ -486,8 +513,14 @@ def main() -> None:
         recovery_attempts = 0
         boot: Optional[_Boot] = None
         while True:
-            splash, mode = _open_splash(db_file)
-            boot = _Boot(splash.set_status if splash else (lambda text: None), db_path=db_file)
+            first_run = not db_file.exists()
+            splash, mode, detected_lang = _open_splash(db_file, first_run=first_run)
+            boot = _Boot(
+                splash.set_status if splash else (lambda text: None),
+                db_path=db_file,
+                first_run=first_run,
+                first_run_lang=detected_lang if first_run else None,
+            )
             boot.start()
             if splash is not None:
                 splash.run_until(lambda: boot.done)           # animate splash while boot thread loads

@@ -1,94 +1,96 @@
-# Finance Tracker — Codebase Report (v1.0.2)
+# Finance Tracker — Codebase Report (v1.1.0)
 
 ## 1. Project Overview
 
 Finance Tracker is a bilingual (**English / Greek**) offline desktop application for recording income, expenses, account transfers, budgets, recurring transactions, and internal debt/savings repayments. It is built with **Python 3.12**, **CustomTkinter**, **SQLite**, **Matplotlib**, **openpyxl**, and **Pillow**.
 
-At startup, `main.py` initializes rotating file logging, performs a read-only `peek_language()` and `peek_theme()` check so the animated Tkinter splash screen and boot messages render immediately in the user's language and Dark/Light theme, initializes `AppController` and `Database` on a background thread (running additive migrations after a `pre-schema` backup), generates due recurring transactions, preloads Matplotlib, applies the saved language and Dark/Light theme, and launches `MainWindow`.
+### Startup Sequence (`main.py`)
+1. **Logging & Windows Process Setup:** Initializes rotating file logging (`services/app_logging.py`, logging `APP_NAME` and `__version__`) and configures Windows DPI awareness and `APP_USER_MODEL_ID`.
+2. **Single-Instance Lock:** Acquires an OS-level exclusive lock on `<data_dir>/app.lock` (`services/single_instance.py`; disabled with `FT_ALLOW_MULTI=1`). If already running, shows a localized plain-Tk notice and exits cleanly with code `0`.
+3. **First-Run Language & Splash Screen:** Checks `first_run = not finance.db.exists()`. On first run, detects the OS locale (`services.i18n.detect_os_language()`); otherwise performs read-only `peek_language()` and `peek_theme()` checks so the animated plain-Tk splash screen renders immediately in the right language and theme.
+4. **Integrity Check & Recovery:** On the background boot thread, runs read-only `PRAGMA quick_check` (`services/startup_check.py`) before opening `AppController`. If corruption is detected, closes the splash and presents a plain-Tk recovery dialog (up to 3 attempts) to restore a verified backup, pick a `.db` file, or start fresh while quarantining the corrupt file (`finance.corrupt-YYYYmmdd-HHMMSS.db`).
+5. **Database Boot, Startup Backup & Recurring Rules:** Opens `AppController` (schema v2, `timeout=15` s), persists first-run OS language if new, runs `auto_backup_on_start()` (when enabled, data exists, and latest auto-backup is >24 h old), generates due recurring transactions, sets active language/currency/theme, and preloads Matplotlib.
+6. **Main Window Launch:** Destroys the splash Tk root, launches `MainWindow(app, generated_recurring=...)`, displays a one-time info toast if recurring entries were generated, and schedules the 3-step `OnboardingWizard` once if `should_show_onboarding(app)` is true.
 
-The codebase follows a clean Model / Controller / View + Services separation:
-- **Model (`model/`):** integer-cent SQLite storage, short-lived transactional connections, additive schema v2 migrations, balance/budget/upcoming projections, and backup validation.
-- **Controllers (`controller/`):** validation, formatting (`DD/MM/YYYY`, `1.234,56 €`), confirmation workflows (`NegativeBalanceConfirmationNeeded`, `SurplusConfirmationNeeded`), last-used form defaults, and a shared `ChangeNotifier`.
-- **Services (`services/`):** Tk-free `i18n` catalog & plural/fallback engine, `services/locale/` bilingual string tables, CSV reader/parser, multi-sheet Excel exporter, asset/icon resolution, logging, and splash animation.
-- **Views (`view/` & `view/widgets/`):** lazy-loaded CustomTkinter views, Tk-free `icons.py` (Pillow RGBA icons), `sidebar_state.py`, `shortcuts.py`, responsive widgets, and modal dialogs.
+The codebase enforces strict **View → Controller → Model / Services** layering:
+- **Model (`model/`):** integer-cent SQLite storage, short-lived transactional connections (`timeout=15` s), frozen schema v2 (`PRAGMA user_version = 2`), SQL latest-transactions query, whitelisted column sorting, recurring/budget guards, and backup management.
+- **Controllers (`controller/`):** validation (`Result.validation` flag), formatting, confirmation workflows, onboarding plan application, diagnostics metadata collection, and a shared `ChangeNotifier`.
+- **Services (`services/`):** Tk-free `app_info`, `currency`, `i18n`, `locale/*`, `startup_check`, `single_instance`, `starter_packs`, `diagnostics`, `csv_importer`, `exporter`, `resources`, `app_logging`, and `splash`.
+- **Views (`view/` & `view/widgets/`):** lazy-loaded CustomTkinter views (zero direct `app.db` access, enforced by AST test), Tk-free Pillow `icons.py`, WCAG AA contrast tokens in `theme.py`, responsive widgets, and modal dialogs.
 
 ---
 
 ## 2. Project Structure
 
-- `main.py`, `FinanceTracker.spec`, `build.bat`, `build.sh`, `requirements.txt`, `requirements-build.txt`, `.gitignore`: startup, packaging, dependencies, and repository hygiene.
+- `main.py`, `FinanceTracker.spec`, `build.bat`, `build.sh`, `requirements.txt`, `requirements-build.txt`, `.gitignore`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/screenshots/README.md`.
 - `installer/`:
-  - `FinanceTracker.iss`: Inno Setup 6 per-user Windows installer (`v1.0.2`, `PrivilegesRequired=lowest`, never touches `%APPDATA%\FinanceTracker\`).
+  - `FinanceTracker.iss`: Inno Setup 6 per-user Windows installer (`v1.1.0`, `PrivilegesRequired=lowest`, `CloseApplications=yes`, never touches `%APPDATA%\FinanceTracker\`).
   - `build_installer.bat`: builds PyInstaller bundle if missing, locates `ISCC.exe`, and compiles `installer\Output\FinanceTracker-Setup.exe`.
-- `assets/`: `app.ico`, `app.png`, `splash.png`, and `assets/wallets/README.txt` (optional bundled wallet-icon naming guide).
+- `assets/`: `app.ico`, `app.png`, `splash.png`, and `assets/wallets/README.txt`.
 - `model/`:
-  - `constants.py`: stable internal role codes, `WALLET_PRESETS` keyed by stable English identifiers (`standard`, `tracking_only`, `debt_source`, `custom`), `wallet_preset_labels()`, and `DEFAULT_SETTINGS` (including `language`, `sidebar_collapsed`, and `last_*` form defaults).
-  - `database.py`: SQLite schema v2, migrations, safe language seeding (`en` for brand-new DBs, `el` preserved for legacy databases and restored legacy backups), CRUD, budgets, recurring generation, 14-day `get_upcoming_recurring` projection, stable-keyed `get_full_history`, and backups.
-- `controller/`: `app_controller.py`, `common.py`, `income_controller.py`, `expense_controller.py`, `debt_controller.py`, `transfer_controller.py`, `stats_controller.py`, `settings_controller.py`, `budget_controller.py`, `recurring_controller.py`, `import_controller.py`.
+  - `constants.py`: wallet roles, `WALLET_PRESETS` & `WALLET_BASE_PRESETS` (`standard`, `tracking_only`, `debt_source`, `custom`), `wallet_preset_labels()`, `wallet_preset_descriptions()`, and `DEFAULT_SETTINGS` (including `currency`, `backup_dir`, `onboarding_done`).
+  - `database.py`: SQLite schema v2, public `open_connection()` factory (`timeout=15` s, `foreign_keys=ON`, `fold()`), `get_latest_transactions()`, whitelisted sorting, `has_user_data()`, recurring-rule deletion guards, custom `backup_dir` with fallback, `restore_backup_file()`, and `get_diagnostics_info()`.
+- `controller/`:
+  - `app_controller.py` (with read-only `db_path`/`data_dir` properties, `auto_backup_on_start()`, `restore_backup_from_path()`, `get_diagnostics_info()`), `common.py` (`Result.validation`, `@safe`), `income_controller.py`, `expense_controller.py`, `debt_controller.py`, `transfer_controller.py`, `stats_controller.py`, `settings_controller.py` (`set_backup_dir()`, `get_wallets_with_balances()`), `budget_controller.py`, `recurring_controller.py`, `import_controller.py`, `onboarding_controller.py` (`OnboardingController`, `should_show_onboarding()`).
 - `services/`:
-  - `i18n.py`: Tk-free translation service (`t`, `tn`, `get_language`, `set_language`, `peek_language`, `LANGUAGES=("el", "en")`, `DEFAULT_LANGUAGE="en"`).
-  - `locale/`: explicit PyInstaller-friendly bilingual catalog modules (`__init__.py`, `common.py`, `nav.py`, `export.py`, `settings.py`, `dashboard.py`, `transactions.py`, `stats_debt.py`, `model_msgs.py`, `dialogs.py`).
-  - `app_logging.py`, `csv_importer.py` (includes `NonPositiveImportAmountError`), `exporter.py`, `resources.py`, `splash.py`.
+  - `app_info.py`: single source of truth for `APP_NAME` and `__version__ = "1.1.0"`.
+  - `currency.py`: Tk-free multi-currency display formatter (`EUR`, `USD`, `GBP`), Excel number formats, and symbol stripping.
+  - `i18n.py`: Tk-free translation service (`t`, `tn`, `peek_language`, `peek_theme`, `detect_os_language`).
+  - `locale/`: explicit PyInstaller-registered bilingual catalog modules (`__init__.py`, `common.py`, `nav.py`, `export.py`, `settings.py`, `dashboard.py`, `transactions.py`, `stats_debt.py`, `model_msgs.py`, `dialogs.py`, `startup.py`, `onboarding.py`).
+  - `startup_check.py`: read-only `PRAGMA quick_check`, backup candidate listing/validation, quarantine, and SQLite backup-API restore.
+  - `single_instance.py`: cross-platform OS-level file lock (`msvcrt.locking` on Windows, `fcntl.flock` on POSIX).
+  - `starter_packs.py`: Tk-free bilingual starter accounts, expense category packs (*Essential household*, *Minimal*, *None*), and income sources.
+  - `diagnostics.py`: Tk-free privacy-safe plain-text diagnostics report builder with home-path masking (`~`).
+  - `app_logging.py`, `csv_importer.py`, `exporter.py`, `resources.py`, `splash.py`.
 - `view/`:
-  - `base_view.py`, `main_window.py`, `dashboard_view.py`, `income_view.py`, `expense_view.py`, `transfer_view.py`, `stats_view.py`, `debt_view.py`, `settings_view.py`, `history_view.py`, `debt_actions.py`, `theme.py`.
-  - `icons.py`: Tk-free Pillow 96×96 RGBA vector-style icon generator for all 7 tabs plus Backups and Excel actions (anti-aliased down to `20×20` / `22×22`).
-  - `sidebar_state.py`: simplified Tk-free collapsible sidebar state (`collapsed`, `toggle()`, `set_collapsed()`, persistence callback; hover-overlay timer complexity removed in favor of the permanent clickable icon rail).
-  - `shortcuts.py`: Tk-free central shortcut registry (`nav_combo`, `ShortcutRegistry`, Greek keysym aliases including `Greek_nu` for `Ctrl+N`, Windows hardware `keycode` fallback, and dynamic i18n help labels).
-- `view/widgets/`: `backup_dialog.py`, `charts.py`, `csv_import_dialog.py`, `datepicker.py`, `debt_strip.py`, `error_dialog.py`, `euro_entry.py`, `expense_amount_fields.py`, `filter_bar.py`, `history_tree.py`, `icon_button.py`, `mini_bars.py`, `multi_select.py`, `pager.py`, `popups.py`, `recurring_dialog.py`, `tooltip.py`, `utils.py` (includes `install_safe_focus()`, `btn_width()`, `menu_width()`), `wallet_picker.py`.
-- `dev_tools/`: `check_db.py`, `dialog_stress.py` (standalone developer scripts excluded from runtime and PyInstaller builds).
-- `tests/`: 28 test modules (**582** passing unit tests, `0` skipped) covering database, migrations, controllers, i18n & bilingual layout overlap checks (`test_i18n.py`), budgets/CSV/shortcuts/icons/upcoming projections (`test_stage1.py`, `test_stage2.py`, `test_stage3.py`), static installer safety (`test_installer.py`), exporter, charts, widgets, and views.
+  - `base_view.py`, `main_window.py`, `dashboard_view.py`, `income_view.py`, `expense_view.py`, `transfer_view.py`, `stats_view.py`, `debt_view.py`, `settings_view.py`, `history_view.py`, `debt_actions.py`, `theme.py` (with WCAG AA tokens `ON_ACCENT`, `ON_DANGER`, `ON_WARNING`, `DANGER_SOLID`, `DANGER_SOLID_HOVER`).
+  - `icons.py`, `sidebar_state.py`, `shortcuts.py`.
+- `view/widgets/`:
+  - `about_dialog.py`, `backup_dialog.py`, `charts.py`, `csv_import_dialog.py`, `datepicker.py`, `debt_strip.py`, `error_dialog.py`, `euro_entry.py`, `expense_amount_fields.py`, `filter_bar.py`, `form_error.py`, `history_tree.py`, `icon_button.py`, `mini_bars.py`, `multi_select.py`, `onboarding_wizard.py`, `pager.py`, `popups.py`, `recurring_dialog.py`, `taxonomy_dialog.py`, `tooltip.py`, `utils.py`, `wallet_picker.py`.
+- `dev_tools/`: `check_db.py`, `dialog_stress.py` (excluded from runtime and PyInstaller builds).
+- `tests/`: 39 test modules (**656** passing unit tests, `0` skipped), including 12 new v1.1.0 test suites:
+  - `test_v110_schema_frozen.py`, `test_v110_cleanup.py`, `test_v110_currency.py`, `test_v110_layering.py`, `test_v110_startup_safety.py`, `test_v110_account_types.py`, `test_v110_taxonomy_dialogs.py`, `test_v110_history_ui.py`, `test_v110_contrast.py`, `test_v110_onboarding.py`, `test_v110_diagnostics.py`, `test_v110_docs.py`.
 
 ---
 
 ## 3. Data Model & `app_settings`
 
-The SQLite schema is at **version 2** (`SEED_VERSION = 2`), using additive, backward-compatible migrations:
+The SQLite schema remains frozen at **version 2** (`PRAGMA user_version = 2`, `journal_mode = delete`) with zero table, column, index, or trigger changes from v1.0.2:
 
-- `sources`, `categories`, `subcategories` (`fixed_price_cents`, `additional_wallet_id`, `comment_hint`; legacy `group_name` retained unused for compatibility).
+- `sources`, `categories`, `subcategories` (`fixed_price_cents`, `additional_wallet_id`, `comment_hint`, preserved `group_name`).
 - `wallets` (capability flags, `role`, `opening_balance_cents`).
 - `income`, `expenses`, `debt_repayments`, `transfers`.
-- `category_budgets` and `subcategory_budgets` (cascade-cleaned when deleting categories/subcategories).
-- `recurring_transactions` (`income` / `expense`, `weekly` / `monthly`, `start_date`, optional `end_date`, `next_due_date`, `active`).
+- `category_budgets` and `subcategory_budgets`.
+- `recurring_transactions`.
 - `app_settings` keys:
-  - `language`: `"en"` for brand-new installations; `"el"` automatically seeded when opening or restoring a legacy database that already had `app_settings` rows without `"language"`.
+  - `language`: `"en"` | `"el"` (OS-detected on first run; `"el"` preserved for legacy databases/backups lacking the key).
+  - `currency`: `"EUR"` (default) | `"USD"` | `"GBP"`.
   - `theme`: `"dark"` | `"light"`.
   - `initial_tab`: default `"dashboard"`.
-  - `backup_retention`, `auto_backup`, `warn_negative_balance`.
-  - `sidebar_collapsed`: `"true"` | `"false"`.
-  - `last_expense_wallet`, `last_expense_category`, `last_expense_subcategory`, `last_income_wallet`, `last_income_source`: updated only on new interactive saves (never overwritten when editing an existing record); invalid/deleted IDs fall back gracefully.
-
-**Shared Balance & Projection Helpers:**
-- `_net_available_cents(wallets, balances, debt_balance_cents)` in `model/database.py` is the single source of truth for both current `get_balances()` and 14-day projected net available balance in `get_upcoming_recurring()`.
-- `next_occurrence(due, start, frequency)` is shared between `generate_due_recurring()` and `get_upcoming_recurring()` (including month-end clamping such as Jan 31 → Feb 28/29).
-- `get_full_history()` returns stable English dictionary keys (`date`, `type`, `category`, `subcategory`, `amount`, `wallet`, `comment`) and stable type codes (`income`, `expense`, `repayment`), decoupling data queries from active UI/export language.
+  - `auto_backup`, `backup_retention` (`1–365`), `backup_dir` (`""` = `<data_dir>/backups`).
+  - `onboarding_done`: `"false"` (default) | `"true"`.
+  - `warn_negative_balance`, `sidebar_collapsed`.
+  - `last_expense_wallet`, `last_expense_category`, `last_expense_subcategory`, `last_income_wallet`, `last_income_source`.
 
 ---
 
-## 4. UI / UX Architecture
+## 4. UI / UX & Quality Guards
 
-- **Live Language & Theme Rebuild:** Changing language or theme in *Settings* invokes `MainWindow.rebuild_ui()` (scheduled via `after_idle` with `install_safe_focus()` guarding `tk.Misc` and `tk.Canvas` focus callbacks), recreating the sidebar, rail, and active view cleanly without restarting.
-- **Sidebar & Clickable Icon Rail (`RAIL_W = 56`):**
-  - Expanded sidebar (`220px`) displays `☰`, app title, 7 tab buttons with `20×20` Pillow icons, debt/surplus status badge, and left-aligned *Backups* & *Export to Excel* buttons.
-  - Collapsed rail (`56px`) displays `☰`, the 7 clickable `22×22` tab icons (highlighting the active tab), a subtle divider, and the *Backups* & *Export to Excel* icon buttons—each with right-side tooltips showing `<Title> · <Shortcut>` hints.
-- **Overview (`DashboardView`):**
-  - Top row: Month Income, Month Expenses, Net Available (with included-accounts / minus-debt explanation).
-  - Middle row: Account balance tiles with optional watermark icons and excluded-from-net badges.
-  - Bottom 3-column grid: **Latest transactions** | **Upcoming (14 days)** (up to 6 due recurring items + `+N more` overflow and projected 14-day net available footer) | **Categories (month)** budget mini-bars.
-- **Transaction & Debt Views (`IncomeView`, `ExpenseView`, `TransferView`, `DebtView`):**
-  - Responsive forms (`WalletPicker` dynamically reflows columns to avoid radio-button clipping at `1000×720`) and remembered last-used defaults on *Income* and *Expenses*.
-  - `Ctrl+N` jumps straight to *Expenses*, resets to a fresh entry with last-used defaults, and focuses the *Amount* (or *Quantity*) input.
-  - Shared `HistoryTree` dynamically fits visible columns so the dedicated `_actions` column (`✎` Edit, `✕` Delete, `⧉` Duplicate / `Ctrl+R`) is always visible on all four history tabs—including *Debt* (where Duplicate opens `RepayDebtDialog` prefilled with today's date, amount, account, and comment for a new entry)—and never overlaps right-aligned amounts.
-- **Statistics (`StatsView`):**
-  - The 5 sub-tab buttons (*Chart*, *Breakdown*, *Trends*, *Comparison*, *Budgets*) sit permanently at `row=0` inside a full-width segmented container (`uniform="stats_tabs"`) directly below the header so they span from edge to edge and never shift vertically when *Period* (`row=1`) and *Summary cards* (`row=2`) hide on period-independent tabs (*Comparison*, *Budgets*).
-- **Settings (`SettingsView`):**
-  - Scrollable sections for General settings (including *Language* `Ελληνικά` / `English`), Money accounts (with `Adjust balance…` inline beside `Opening balance`), Category & subcategory budget accordions, Recurring transactions, and CSV import.
-- **Automated Bilingual Quality Guards (`tests/test_i18n.py`):**
-  - AST checks guarantee every `t()` / `tn()` key exists in `CATALOG` with matching placeholders in both languages, and all 56 runtime `.py` modules contain zero untranslated Greek string literals.
-  - `BilingualLayoutOverlapTests` renders all 7 main tabs, all 5 *Statistics* sub-tabs, and all 9 dialogs in both `el` and `en` (expanded sidebar & collapsed rail, `1400×900` & `1000×720`) and asserts zero sibling bounding-box overlaps, zero `<6px` label-control collisions, zero clipped labels/buttons/radios/checkboxes, and zero narrow dropdown menus.
+- **Account Types & Taxonomy Management:** Settings presents 3 clear account types with live descriptions and collapsed-by-default flags; *Income* and *Expenses* forms use single **Manage…** buttons opening modal `ManageSourcesDialog` / `ManageCategoriesDialog`.
+- **Sortable History, Context Menus & Undo-First Deletes:** `HistoryTree` and `DebtView` support clickable column sorting (`▲`/`▼`), right-click themed `tk.Menu` popups, bottom hint labels, whole-result-set comment-column visibility, and immediate transaction deletions backed by 8-second Undo toasts.
+- **Inline Validation & Empty States:** `FormError` shows validation failures inline on Income/Expense/Transfer forms; Overview, Income, and Expenses display actionable empty-state CTAs when no accounts, sources, or categories exist.
+- **Automated Quality Guards:**
+  - `test_v110_schema_frozen.py`: locks tables, columns, indexes, triggers, `user_version`, and `journal_mode`.
+  - `test_v110_layering.py`: AST guard forbidding `app.db` access anywhere under `view/`.
+  - `test_v110_contrast.py`: verifies WCAG AA contrast ratios across all theme token pairs in Dark & Light modes.
+  - `test_i18n.py`: AST guards for key existence, placeholder parity, zero Greek literals in runtime code and logs, plus `BilingualLayoutOverlapTests` across all tabs and dialogs in `el`/`en` (`EUR` & `USD`) at `1400×900` and `1000×720`.
+  - `test_v110_docs.py` & `test_installer.py`: verify version sync (`1.1.0`), installer AppData safety, and README image-link integrity.
 
 ---
 
-## 5. Known Limitations
+## 5. Known Limitations & Deferred v2.0.0 Items
 
-- User wallet PNG icons live in `wallet_icons/` next to `finance.db` and are independent of SQLite `.db` backup files. `assets/wallets/` provides the naming convention for optional bundled fallback icons without shipping brand logos.
-- `installer/FinanceTracker.iss` targets Windows (`x64compatible`) via Inno Setup 6; Linux users run from source or package with `./build.sh` (PyInstaller).
+- **Debt-source wallet balance display:** A debt-source wallet tile can show a negative balance that does not recover after debt repayments (semantics deferred to v2.0.0).
+- **Surplus semantics:** Overpayment surplus on debt repayments is not counted in *Net available* (deferred to v2.0.0).
+- **Schema v3 items deferred to v2.0.0:** Entity archiving (accounts/categories/sources), enforced foreign keys, versioned migration framework, and Trends/Net-Available semantic unification.
+- **Packaging & platforms:** `installer/FinanceTracker.iss` targets Windows (`x64compatible`) via Inno Setup 6; Linux users run from source or package with `./build.sh`; macOS is not supported. User wallet PNG icons in `wallet_icons/` remain independent of SQLite `.db` backups.

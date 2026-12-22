@@ -6,4 +6,4 @@ installer verification tests can import it without initializing a GUI toolkit.
 from __future__ import annotations
 
 APP_NAME = "Finance Tracker"
-__version__ = "1.0.2"
+__version__ = "1.1.0"

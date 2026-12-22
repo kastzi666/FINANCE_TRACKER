@@ -145,7 +145,14 @@ class ExpenseView(HistoryView):
         if not self._methods:
             ctk.CTkLabel(self.method_picker,
                          text=t("expense.no_wallets_hint"),
-                         text_color=theme.TEXT_MUTED).grid(row=0, column=0, sticky="w")
+                         text_color=theme.TEXT_MUTED).grid(row=0, column=0, sticky="w", padx=(0, 10))
+            settings_txt = t("form.go_to_settings_accounts_btn")
+            ctk.CTkButton(
+                self.method_picker, text=settings_txt,
+                width=btn_width(settings_txt, min_w=120), height=28, corner_radius=8,
+                fg_color=theme.CARD_ALT, hover_color=theme.HOVER, text_color=theme.TEXT,
+                command=self._open_new_wallet,
+            ).grid(row=0, column=1, sticky="w")
 
         self.comment = ctk.CTkEntry(card, height=36, corner_radius=8,
                                     placeholder_text=t("common.optional"))
@@ -206,6 +213,28 @@ class ExpenseView(HistoryView):
             self.sub_box.configure(values=[])
             self.sub_box.set("")
             self._clear_dyn()
+            self._show_no_categories_cta()
+
+    def _show_no_categories_cta(self) -> None:
+        """Show an inline empty-state hint and button to open Manage Categories when none exist."""
+        bar = ctk.CTkFrame(self.dyn, fg_color="transparent")
+        bar.grid(row=0, column=0, sticky="w", padx=16, pady=(2, 10))
+        ctk.CTkLabel(
+            bar, text=t("expense.no_categories_hint"), anchor="w",
+            font=theme.font(12), text_color=theme.TEXT_MUTED,
+        ).grid(row=0, column=0, sticky="w", padx=(0, 10))
+        cta_txt = t("expense.add_category_cta_btn")
+        ctk.CTkButton(
+            bar, text=cta_txt, width=btn_width(cta_txt, min_w=140), height=28,
+            corner_radius=8, fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+            text_color=theme.ON_ACCENT, command=self._open_manage_categories,
+        ).grid(row=0, column=1, sticky="w")
+
+    def _open_new_wallet(self) -> None:
+        """Navigate to Settings with the new-account form ready."""
+        top = self.winfo_toplevel()
+        if hasattr(top, "open_new_wallet"):
+            top.open_new_wallet()
 
     def _selected_category_id(self) -> Optional[int]:
         return self._cat_ids.get(self.cat_box.get())

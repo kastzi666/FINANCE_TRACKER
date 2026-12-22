@@ -192,6 +192,8 @@ STRINGS: dict[str, tuple[str, str]] = {
 
     # Data card
     "settings.import_csv_btn": ("Εισαγωγή από CSV…", "Import from CSV…"),
+    "settings.run_wizard_btn": ("Οδηγός αρχικής ρύθμισης…", "Run setup wizard…"),
+    "settings.about_btn": ("Σχετικά / Διαγνωστικά…", "About / Diagnostics…"),
 
     # SettingsController messages
     "settings.err_invalid_theme": ("Επίλεξε έγκυρο θέμα", "Select a valid theme"),

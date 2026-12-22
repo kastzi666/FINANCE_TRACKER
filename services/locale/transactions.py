@@ -126,6 +126,26 @@ STRINGS: dict[str, tuple[str, str]] = {
         "Πρόσθεσε λογαριασμό εσόδων στις Ρυθμίσεις.",
         "Add an income-capable account in Settings.",
     ),
+    "income.no_sources_hint": (
+        "Δεν υπάρχουν πηγές εσόδων ακόμα.",
+        "No income sources yet.",
+    ),
+    "income.add_source_cta_btn": (
+        "Διαχείριση πηγών…",
+        "Manage sources…",
+    ),
+    "expense.no_categories_hint": (
+        "Δεν υπάρχουν κατηγορίες εξόδων ακόμα.",
+        "No expense categories yet.",
+    ),
+    "expense.add_category_cta_btn": (
+        "Διαχείριση κατηγοριών…",
+        "Manage categories…",
+    ),
+    "form.go_to_settings_accounts_btn": (
+        "Άνοιγμα Ρυθμίσεων…",
+        "Open Settings…",
+    ),
     "income.history_title": ("Ιστορικό εσόδων", "Income history"),
     "income.search_placeholder": (
         "Αναζήτηση στο όνομα της πηγής…",

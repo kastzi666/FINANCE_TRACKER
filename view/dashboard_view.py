@@ -13,6 +13,7 @@ from services.i18n import t, tn
 from services.resources import remove_flat_background, resolve_wallet_icon_path
 from view import theme
 from view.base_view import BaseView
+from view.widgets.utils import btn_width
 
 logger = logging.getLogger("financetracker.view.dashboard")
 _WATERMARK_CACHE = {}
@@ -122,14 +123,30 @@ class DashboardView(BaseView):
         for child in self.wallets_frame.winfo_children():
             child.destroy()
         if not data["wallets"]:
+            empty_card = ctk.CTkFrame(
+                self.wallets_frame, corner_radius=8, fg_color=theme.CARD_ALT,
+            )
+            empty_card.grid(row=0, column=0, columnspan=4, sticky="ew", padx=14, pady=14)
+            empty_card.grid_columnconfigure(0, weight=1)
             empty_wallets = ctk.CTkLabel(
-                self.wallets_frame, text=t("dashboard.no_wallets"),
+                empty_card, text=t("dashboard.no_wallets"),
                 anchor="w", justify="left", wraplength=520,
                 text_color=theme.TEXT_MUTED, font=theme.font(14),
             )
-            empty_wallets.grid(row=0, column=0, columnspan=4, sticky="ew", padx=18, pady=20)
-            self._bind_wrap(self.wallets_frame, empty_wallets, margin=40)
+            empty_wallets.grid(row=0, column=0, sticky="ew", padx=16, pady=(14, 8))
+            self._bind_wrap(empty_card, empty_wallets, margin=40)
+            cta_txt = t("dashboard.add_first_account_btn")
+            self.add_first_account_btn = ctk.CTkButton(
+                empty_card, text=cta_txt,
+                width=btn_width(cta_txt, font=theme.font(14, "bold"), min_w=190),
+                height=36, corner_radius=8, font=theme.font(14, "bold"),
+                fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                text_color=theme.ON_ACCENT,
+                command=self._open_new_wallet,
+            )
+            self.add_first_account_btn.grid(row=1, column=0, sticky="w", padx=16, pady=(0, 14))
         else:
+            self.add_first_account_btn = None
             for index, wallet in enumerate(data["wallets"]):
                 column = index % 4
                 row = index // 4
@@ -257,6 +274,12 @@ class DashboardView(BaseView):
                 widget.bind("<Button-1>", _on_click)
                 widget.bind("<Enter>", _on_enter)
                 widget.bind("<Leave>", _on_leave)
+
+    def _open_new_wallet(self) -> None:
+        """Navigate to Settings with the new-account form ready and focused."""
+        top = self.winfo_toplevel()
+        if hasattr(top, "open_new_wallet"):
+            top.open_new_wallet()
 
     def _open_latest_record(self, kind: str, record_id: int) -> None:
         """Delegate clicking a Latest-transactions row to `MainWindow.open_record`."""

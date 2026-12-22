@@ -10,6 +10,7 @@ import customtkinter as ctk
 from controller.app_controller import AppController
 from controller.common import Result
 from controller.debt_controller import KIND_DEBT, KIND_SURPLUS
+from controller.onboarding_controller import should_show_onboarding
 from services import app_logging, currency, i18n
 from services.i18n import t, tn
 from view import icons, theme
@@ -23,6 +24,7 @@ from view.settings_view import SettingsView
 from view.stats_view import StatsView
 from view.widgets.backup_dialog import BackupDialog, open_backup_dialog
 from view.widgets.error_dialog import open_error_dialog
+from view.widgets.onboarding_wizard import OnboardingWizard
 from view.shortcuts import build_registry, nav_combo
 from view.sidebar_state import SidebarState
 from view.widgets.history_tree import HistoryTree
@@ -103,6 +105,39 @@ class MainWindow(ctk.CTk):
         self.show_view(initial if initial in {key for key, _, _ in NAV_ITEMS} else "dashboard")
         if self._generated_recurring > 0:
             self.after(250, lambda n=self._generated_recurring: self._show_startup_recurring_toast(n))
+        self._onboarding_scheduled = False
+        if should_show_onboarding(self.app):
+            self._onboarding_scheduled = True
+            self.after(300, self._maybe_open_onboarding)
+
+    def _maybe_open_onboarding(self) -> None:
+        """Auto-open the onboarding wizard once after startup on a fresh empty database."""
+        if not self.winfo_exists() or not self.winfo_viewable():
+            return
+        if should_show_onboarding(self.app):
+            self.open_onboarding_wizard()
+
+    def open_onboarding_wizard(self) -> None:
+        """Open the modal 3-step onboarding wizard and rebuild UI if language/currency changed."""
+        if find_open_dialog(self, OnboardingWizard) is not None:
+            return
+        OnboardingWizard(self, self.app, on_finish=self._after_onboarding).present()
+
+    def _after_onboarding(self, result: Result) -> None:
+        """Apply any language/currency changes from the onboarding wizard and notify the user."""
+        data = result.data if isinstance(result.data, dict) else {}
+        if data.get("language_changed") or data.get("currency_changed"):
+            self._rebuild_ui_now()
+        else:
+            self._on_data_changed()
+        notify_result(self, result)
+
+    def open_new_wallet(self) -> None:
+        """Switch to Settings and focus the new-account form."""
+        self.show_view("settings")
+        settings_view = self._views.get("settings")
+        if settings_view is not None and hasattr(settings_view, "focus_new_wallet"):
+            settings_view.focus_new_wallet()
 
     def _show_startup_recurring_toast(self, count: int) -> None:
         """Display a one-time info toast after startup when due recurring rules generated entries."""

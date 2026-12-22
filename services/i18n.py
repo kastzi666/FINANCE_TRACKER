@@ -6,8 +6,11 @@
 """
 from __future__ import annotations
 
+import locale
 import logging
+import os
 import sqlite3
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -120,3 +123,38 @@ def peek_theme(db_path: Path | str | None, default: str = "dark") -> str:
         return default
     finally:
         con.close()
+
+
+def _is_greek_locale(value: str | None) -> bool:
+    """Return True if a locale identifier string represents Greek (e.g. 'el', 'el-GR', 'el_GR.UTF-8')."""
+    if not value:
+        return False
+    norm = value.strip().lower().replace("_", "-")
+    return norm == "el" or norm.startswith("el-") or norm.startswith("greek")
+
+
+def detect_os_language() -> str:
+    """Detect the OS UI/locale language without Tk; returns `'el'` for Greek, otherwise `'en'`.
+
+    Never raises: any platform, ctypes, or locale lookup error falls back safely to `'en'`.
+    """
+    try:
+        if sys.platform == "win32":
+            try:
+                import ctypes
+
+                buf = ctypes.create_unicode_buffer(85)
+                if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, len(buf)):
+                    return "el" if _is_greek_locale(buf.value) else "en"
+            except Exception:
+                logger.debug("Win32 GetUserDefaultLocaleName lookup failed", exc_info=True)
+        for env_key in ("LC_ALL", "LC_MESSAGES", "LANG"):
+            val = os.environ.get(env_key)
+            if val:
+                return "el" if _is_greek_locale(val) else "en"
+        loc = locale.getlocale()[0]
+        if _is_greek_locale(loc):
+            return "el"
+    except Exception:
+        logger.debug("OS language detection failed; falling back to 'en'", exc_info=True)
+    return "en"

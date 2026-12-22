@@ -1,6 +1,8 @@
 """Composition root: instantiates `Database`, `ChangeNotifier`, and all domain sub-controllers."""
 from __future__ import annotations
 
+import importlib.metadata
+import platform
 import sqlite3
 import time
 from datetime import date
@@ -19,6 +21,7 @@ from controller.transfer_controller import TransferController
 from controller.budget_controller import BudgetController
 from controller.recurring_controller import RecurringController
 from controller.import_controller import ImportController
+from controller.onboarding_controller import OnboardingController
 
 
 class AppController:
@@ -36,6 +39,7 @@ class AppController:
         self.budgets = BudgetController(self.db, self.notifier)
         self.recurring = RecurringController(self.db, self.notifier)
         self.importer = ImportController(self.db, self.notifier)
+        self.onboarding = OnboardingController(self.db, self.notifier)
 
     @property
     def db_path(self) -> Path:
@@ -223,3 +227,38 @@ class AppController:
         except OSError as e:
             raise ValueError(t("app.err_restore_backup_failed", error=e)) from None
         return Result.success(t("app.msg_restore_backup_done"))
+
+    # ------------------------------------------------------------------
+    #  Diagnostics
+    # ------------------------------------------------------------------
+    def get_diagnostics_info(self) -> dict:
+        """Collect privacy-safe runtime, preference, storage, and table-count metadata."""
+        from services import app_logging
+        from services.app_info import APP_NAME, __version__
+        from services.currency import DEFAULT_CURRENCY
+
+        try:
+            ctk_version = importlib.metadata.version("customtkinter")
+        except Exception:
+            ctk_version = "unknown"
+
+        prefs = self.settings.get_preferences()
+        db_info = self.db.get_diagnostics_info()
+        log_dir = app_logging._log_dir if app_logging._log_dir is not None else (self.data_dir / "logs")
+        return {
+            "app_name": APP_NAME,
+            "app_version": __version__,
+            "python_version": platform.python_version(),
+            "os_platform": platform.platform(),
+            "ctk_version": ctk_version,
+            "language": prefs.get("language", "en"),
+            "theme": prefs.get("theme", "dark"),
+            "currency": prefs.get("currency", DEFAULT_CURRENCY),
+            "schema_version": db_info["schema_version"],
+            "db_size_bytes": db_info["db_size_bytes"],
+            "backup_count": db_info["backup_count"],
+            "table_counts": db_info["table_counts"],
+            "data_dir": str(self.data_dir),
+            "backup_dir": str(self.get_backup_folder()),
+            "log_dir": str(log_dir),
+        }

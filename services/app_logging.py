@@ -161,13 +161,18 @@ def _launch_folder(folder: Path) -> None:
         subprocess.Popen(["xdg-open", str(folder)])
 
 
-def open_log_folder() -> bool:
-    """Open the log directory in the OS file manager; return False and log a warning on failure."""
-    folder = get_log_dir()
+def open_folder(folder: Path | str) -> bool:
+    """Open `folder` in the OS file manager (creating it if needed); return False on failure."""
+    target = Path(folder)
     try:
-        folder.mkdir(parents=True, exist_ok=True)
-        _launch_folder(folder)
+        target.mkdir(parents=True, exist_ok=True)
+        _launch_folder(target)
         return True
     except OSError as e:
-        logging.getLogger(LOGGER_NAME).warning("Failed to open log folder: %s", e)
+        logging.getLogger(LOGGER_NAME).warning("Failed to open folder %s: %s", target, e)
         return False
+
+
+def open_log_folder() -> bool:
+    """Open the log directory in the OS file manager; return False and log a warning on failure."""
+    return open_folder(get_log_dir())

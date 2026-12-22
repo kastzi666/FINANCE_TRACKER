@@ -8,6 +8,7 @@ from services.locale import (
     export,
     model_msgs,
     nav,
+    onboarding,
     settings,
     startup,
     stats_debt,
@@ -25,6 +26,7 @@ MODULES = (
     model_msgs,
     dialogs,
     startup,
+    onboarding,
 )
 
 

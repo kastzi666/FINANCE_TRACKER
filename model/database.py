@@ -2486,3 +2486,36 @@ class Database:
                 FROM debt_repayments r LEFT JOIN wallets wr ON wr.id=r.money_type
                 ORDER BY 1 DESC""").fetchall()
         return [dict(r) for r in rows]
+
+    _DIAGNOSTICS_TABLES: tuple[str, ...] = (
+        "app_settings",
+        "categories",
+        "category_budgets",
+        "debt_repayments",
+        "expenses",
+        "income",
+        "recurring_transactions",
+        "sources",
+        "subcategories",
+        "subcategory_budgets",
+        "transfers",
+        "wallets",
+    )
+
+    def get_diagnostics_info(self) -> dict:
+        """Return privacy-safe structural metadata: schema version, file size, backup count, and row counts."""
+        table_counts: dict[str, int] = {}
+        with self._conn() as c:
+            schema_version = int(c.execute("PRAGMA user_version").fetchone()[0])
+            for table in self._DIAGNOSTICS_TABLES:
+                table_counts[table] = int(c.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+        try:
+            db_size_bytes = self.db_path.stat().st_size if self.db_path.is_file() else 0
+        except OSError:
+            db_size_bytes = 0
+        return {
+            "schema_version": schema_version,
+            "db_size_bytes": db_size_bytes,
+            "backup_count": len(self.list_backups()),
+            "table_counts": table_counts,
+        }

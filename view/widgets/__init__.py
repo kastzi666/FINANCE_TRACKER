@@ -19,3 +19,5 @@ from view.widgets.expense_amount_fields import ExpenseAmountFields
 from view.widgets.recurring_dialog import RecurringDialog
 from view.widgets.csv_import_dialog import CsvImportDialog
 from view.widgets.taxonomy_dialog import ManageCategoriesDialog, ManageSourcesDialog
+from view.widgets.onboarding_wizard import OnboardingWizard
+from view.widgets.about_dialog import AboutDialog

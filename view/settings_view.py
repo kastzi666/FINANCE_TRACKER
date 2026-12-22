@@ -886,13 +886,55 @@ class SettingsView(BaseView):
         else:
             show_toast(self, t("settings.rec_none_due_toast"), "info")
 
+    def focus_new_wallet(self) -> None:
+        """Prepare the wallet editor for a new account and focus the name entry."""
+        self._new_wallet()
+        try:
+            self.wallet_name.focus_set()
+        except TclError:
+            pass
+
     def _build_data(self, row: int) -> None:
         card = self._section(t("settings.section_data"), row)
+        btn_row = ctk.CTkFrame(card, fg_color="transparent")
+        btn_row.grid(row=1, column=0, sticky="w", padx=18, pady=(0, 16))
         csv_txt = t("settings.import_csv_btn")
         ctk.CTkButton(
-            card, text=csv_txt, width=btn_width(csv_txt, min_w=190),
-            command=self._open_csv_import
-        ).grid(row=1, column=0, sticky="w", padx=18, pady=(0, 16))
+            btn_row, text=csv_txt, width=btn_width(csv_txt, min_w=170),
+            fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER, text_color=theme.ON_ACCENT,
+            command=self._open_csv_import,
+        ).grid(row=0, column=0, sticky="w", padx=(0, 10))
+        wiz_txt = t("settings.run_wizard_btn")
+        self.run_wizard_btn = ctk.CTkButton(
+            btn_row, text=wiz_txt, width=btn_width(wiz_txt, min_w=170),
+            fg_color=theme.CARD_ALT, hover_color=theme.HOVER, text_color=theme.TEXT,
+            command=self._open_onboarding_wizard,
+        )
+        self.run_wizard_btn.grid(row=0, column=1, sticky="w", padx=(0, 10))
+        about_txt = t("settings.about_btn")
+        self.about_btn = ctk.CTkButton(
+            btn_row, text=about_txt, width=btn_width(about_txt, min_w=170),
+            fg_color=theme.CARD_ALT, hover_color=theme.HOVER, text_color=theme.TEXT,
+            command=self._open_about_dialog,
+        )
+        self.about_btn.grid(row=0, column=2, sticky="w")
+        self._data_btn_row = btn_row
+
+    def _open_about_dialog(self) -> None:
+        from view.widgets.about_dialog import AboutDialog
+        dialog = AboutDialog(self, self.app)
+        dialog.present()
+        self.wait_window(dialog)
+
+    def _open_onboarding_wizard(self) -> None:
+        top = self.winfo_toplevel()
+        if hasattr(top, "open_onboarding_wizard"):
+            top.open_onboarding_wizard()
+            return
+        from view.widgets.onboarding_wizard import OnboardingWizard
+        dlg = OnboardingWizard(self, self.app)
+        dlg.present()
+        self.wait_window(dlg)
 
     def _open_csv_import(self) -> None:
         dialog = CsvImportDialog(self, self.app)

@@ -15,6 +15,7 @@ DEFAULT_SETTINGS = {
     "auto_backup": "true",
     "backup_retention": "7",
     "backup_dir": "",
+    "onboarding_done": "false",
     "warn_negative_balance": "true",
     "sidebar_collapsed": "false",
     "last_expense_wallet": "",
