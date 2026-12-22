@@ -8,10 +8,7 @@ A fast, offline-first personal finance desktop application built with **Python 3
 
 Finance Tracker lets you manage accounts, income, expenses, transfers, internal debt/savings repayments, monthly category & subcategory budgets, and recurring transactions—with **bilingual English / Greek UI**, **Dark / Light themes**, and **EUR / USD / GBP display currency**. No accounts, categories, or personal data are hardcoded: everything lives locally in your own SQLite database.
 
-<!--
 ## Screenshots
-
-Place screenshots under `docs/screenshots/` (see `docs/screenshots/README.md` for filenames) and uncomment this block:
 
 ![Overview (Dark)](docs/screenshots/overview-dark.png)
 ![Overview (Light)](docs/screenshots/overview-light.png)
@@ -19,7 +16,6 @@ Place screenshots under `docs/screenshots/` (see `docs/screenshots/README.md` fo
 ![Statistics](docs/screenshots/statistics.png)
 ![Settings — Money accounts](docs/screenshots/settings-accounts.png)
 ![Initial setup wizard](docs/screenshots/onboarding.png)
--->
 
 ---
 
