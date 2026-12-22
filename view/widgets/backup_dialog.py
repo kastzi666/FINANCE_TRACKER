@@ -101,9 +101,11 @@ class BackupDialog(_Dialog):
         # Row 0: primary snapshot actions
         ctk.CTkButton(row, text=create_txt, width=col_w, height=34, corner_radius=8,
                       fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                      text_color=theme.ON_ACCENT,
                       command=self._create).grid(row=0, column=0, padx=6)
         ctk.CTkButton(row, text=restore_txt, width=col_w, height=34, corner_radius=8,
-                      fg_color=theme.DANGER, hover_color=theme.DANGER_HOVER,
+                      fg_color=theme.DANGER_SOLID, hover_color=theme.DANGER_SOLID_HOVER,
+                      text_color=theme.ON_DANGER,
                       command=self._restore).grid(row=0, column=1, padx=6)
         ctk.CTkButton(row, text=restore_file_txt, width=col_w, height=34, corner_radius=8,
                       fg_color=theme.CARD_ALT, hover_color=theme.HOVER, text_color=theme.TEXT,

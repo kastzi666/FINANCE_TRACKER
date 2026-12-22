@@ -137,7 +137,7 @@ def _text_clauses(text: str, columns: list[str]) -> tuple[list[str], list]:
 
 @dataclass(frozen=True)
 class ExpenseFilter:
-    """Optional search criteria for expense history queries."""
+    """Optional search criteria and sort order for expense history queries."""
     text: str = ""
     category_id: Optional[int] = None
     payment_method: Optional[str] = None
@@ -145,6 +145,8 @@ class ExpenseFilter:
     date_to: Optional[str] = None            # ISO YYYY-MM-DD (inclusive)
     amount_from: Optional[int] = None        # cents, inclusive; matched against (amount + additional_amount)
     amount_to: Optional[int] = None          # cents, inclusive
+    order_by: Optional[str] = None           # whitelisted sort key (does not count as an active filter)
+    order_dir: str = "desc"                  # "asc" or "desc"
 
     def is_active(self) -> bool:
         return bool(self.text.strip() or self.category_id or self.payment_method
@@ -154,7 +156,7 @@ class ExpenseFilter:
 
 @dataclass(frozen=True)
 class IncomeFilter:
-    """Optional search criteria for income history queries."""
+    """Optional search criteria and sort order for income history queries."""
     text: str = ""
     source_id: Optional[int] = None
     money_type: Optional[str] = None
@@ -162,6 +164,8 @@ class IncomeFilter:
     date_to: Optional[str] = None            # ISO YYYY-MM-DD (inclusive)
     amount_from: Optional[int] = None        # cents, inclusive
     amount_to: Optional[int] = None          # cents, inclusive
+    order_by: Optional[str] = None
+    order_dir: str = "desc"
 
     def is_active(self) -> bool:
         return bool(self.text.strip() or self.source_id or self.money_type
@@ -171,7 +175,7 @@ class IncomeFilter:
 
 @dataclass(frozen=True)
 class TransferFilter:
-    """Optional search criteria for wallet-to-wallet transfer history queries."""
+    """Optional search criteria and sort order for wallet-to-wallet transfer history queries."""
     text: str = ""
     from_wallet_id: Optional[str] = None
     to_wallet_id: Optional[str] = None
@@ -179,6 +183,8 @@ class TransferFilter:
     date_to: Optional[str] = None
     amount_from: Optional[int] = None
     amount_to: Optional[int] = None
+    order_by: Optional[str] = None
+    order_dir: str = "desc"
 
     def is_active(self) -> bool:
         return bool(self.text.strip() or self.from_wallet_id or self.to_wallet_id
@@ -188,13 +194,15 @@ class TransferFilter:
 
 @dataclass(frozen=True)
 class RepaymentFilter:
-    """Optional search criteria for debt repayment history queries."""
+    """Optional search criteria and sort order for debt repayment history queries."""
     text: str = ""                           # matched against comment text
     money_type: Optional[str] = None
     date_from: Optional[str] = None          # ISO YYYY-MM-DD (inclusive)
     date_to: Optional[str] = None            # ISO YYYY-MM-DD (inclusive)
     amount_from: Optional[int] = None        # cents, inclusive
     amount_to: Optional[int] = None          # cents, inclusive
+    order_by: Optional[str] = None
+    order_dir: str = "desc"
 
     def is_active(self) -> bool:
         return bool(self.text.strip() or self.money_type or self.date_from or self.date_to
@@ -251,6 +259,56 @@ def _amount_clauses(f, column: str, where: list, params: list) -> None:
         params.append(f.amount_to)
 
 
+# Whitelisted SQL sort expressions per history entity (text sorts use accent/case-insensitive fold()).
+_INCOME_SORT = {
+    "date": "i.date",
+    "source": "fold(s.name)",
+    "amount": "i.amount",
+    "wallet": "fold(COALESCE(w.name, i.money_type))",
+}
+_EXPENSE_SORT = {
+    "date": "e.date",
+    "item": "fold(sub.name)",
+    "category": "fold(cat.name)",
+    "amount": "(e.amount + e.additional_amount)",
+    "wallet": "fold(COALESCE(w.name, e.payment_method))",
+    "comment": "fold(COALESCE(e.comment, ''))",
+}
+_TRANSFER_SORT = {
+    "date": "t.date",
+    "from": "fold(wf.name)",
+    "to": "fold(wt.name)",
+    "amount": "t.amount",
+    "comment": "fold(COALESCE(t.comment, ''))",
+}
+_REPAYMENT_SORT = {
+    "date": "r.date",
+    "amount": "r.amount",
+    "wallet": "fold(COALESCE(w.name, r.money_type))",
+    "comment": "fold(COALESCE(r.comment, ''))",
+}
+
+
+def _build_order_clause(order_by: Optional[str], order_dir: str,
+                        allowed: dict[str, str], alias: str) -> str:
+    """Validate sort key and direction against `allowed` and build a deterministic `ORDER BY` clause.
+
+    Always appends a stable `date DESC, id DESC` tie-break (or `id DESC` when sorting by `date`).
+    """
+    key = "date" if order_by is None else str(order_by).strip().lower()
+    if not key:
+        key = "date"
+    if key not in allowed:
+        raise ValueError(t("db.err_invalid_sort", field=order_by))
+    direction = (order_dir or "desc").strip().upper()
+    if direction not in ("ASC", "DESC"):
+        raise ValueError(t("db.err_invalid_sort_dir", direction=order_dir))
+    expr = allowed[key]
+    if key == "date":
+        return f"ORDER BY {expr} {direction}, {alias}.id DESC"
+    return f"ORDER BY {expr} {direction}, {alias}.date DESC, {alias}.id DESC"
+
+
 def _expense_search_base(f: ExpenseFilter) -> tuple[str, list]:
     where, params = _text_clauses(
         f.text, ["sub.name", "cat.name", "COALESCE(e.comment, '')"])
@@ -271,6 +329,44 @@ def _expense_search_base(f: ExpenseFilter) -> tuple[str, list]:
             "JOIN categories cat ON cat.id = e.category_id "
             "JOIN subcategories sub ON sub.id = e.subcategory_id "
             "LEFT JOIN wallets w ON w.id=e.payment_method "
+            + ("WHERE " + " AND ".join(where) if where else ""))
+    return base, params
+
+
+def _transfer_search_base(f: TransferFilter) -> tuple[str, list]:
+    where, params = _text_clauses(f.text, ["COALESCE(t.comment,'')", "wf.name", "wt.name"])
+    if f.from_wallet_id:
+        where.append("t.from_wallet_id=?")
+        params.append(f.from_wallet_id)
+    if f.to_wallet_id:
+        where.append("t.to_wallet_id=?")
+        params.append(f.to_wallet_id)
+    if f.date_from:
+        where.append("t.date>=?")
+        params.append(f.date_from)
+    if f.date_to:
+        where.append("t.date<=?")
+        params.append(f.date_to)
+    _amount_clauses(f, "t.amount", where, params)
+    base = ("FROM transfers t JOIN wallets wf ON wf.id=t.from_wallet_id "
+            "JOIN wallets wt ON wt.id=t.to_wallet_id "
+            + ("WHERE " + " AND ".join(where) if where else ""))
+    return base, params
+
+
+def _repayment_search_base(f: RepaymentFilter) -> tuple[str, list]:
+    where, params = _text_clauses(f.text, ["COALESCE(r.comment, '')"])
+    if f.money_type:
+        where.append("r.money_type = ?")
+        params.append(f.money_type)
+    if f.date_from:
+        where.append("r.date >= ?")
+        params.append(f.date_from)
+    if f.date_to:
+        where.append("r.date <= ?")
+        params.append(f.date_to)
+    _amount_clauses(f, "r.amount", where, params)
+    base = ("FROM debt_repayments r LEFT JOIN wallets w ON w.id=r.money_type "
             + ("WHERE " + " AND ".join(where) if where else ""))
     return base, params
 
@@ -1350,6 +1446,7 @@ class Database:
             params.append(f.date_to)
         _amount_clauses(f, "i.amount", where, params)
 
+        order_clause = _build_order_clause(f.order_by, f.order_dir, _INCOME_SORT, "i")
         base = ("FROM income i JOIN sources s ON s.id = i.source_id "
                 "LEFT JOIN wallets w ON w.id=i.money_type "
                 + ("WHERE " + " AND ".join(where) if where else ""))
@@ -1358,7 +1455,7 @@ class Database:
                 f"SELECT COUNT(*), COALESCE(SUM(i.amount), 0) {base}", params).fetchone()
             query = (
                 f"SELECT i.*, s.name AS source, COALESCE(w.name,i.money_type) AS wallet_name {base} "
-                f"ORDER BY i.date DESC, i.id DESC")
+                f"{order_clause}")
             query_params = params
             if limit is not None:
                 query += " LIMIT ? OFFSET ?"
@@ -1574,6 +1671,7 @@ class Database:
     def search_expenses(self, f: ExpenseFilter, limit: Optional[int] = None, offset: int = 0
                         ) -> tuple[list[sqlite3.Row], int, int]:
         """Return `(page_rows, total_matching_count, total_matching_effective_cents)`."""
+        order_clause = _build_order_clause(f.order_by, f.order_dir, _EXPENSE_SORT, "e")
         base, params = _expense_search_base(f)
         with self._conn() as c:
             count, total = c.execute(
@@ -1582,7 +1680,7 @@ class Database:
             query = (
                 f"SELECT e.*,cat.name AS category,sub.name AS subcategory,"
                 f"COALESCE(w.name,e.payment_method) AS wallet_name {base} "
-                f"ORDER BY e.date DESC, e.id DESC")
+                f"{order_clause}")
             query_params = params
             if limit is not None:
                 query += " LIMIT ? OFFSET ?"
@@ -1687,31 +1785,30 @@ class Database:
     def search_debt_repayments(self, f: RepaymentFilter, limit: Optional[int] = None, offset: int = 0
                                  ) -> tuple[list[sqlite3.Row], int, int]:
         """Return `(page_rows, total_matching_count, total_matching_cents)`."""
-        where, params = _text_clauses(f.text, ["COALESCE(r.comment, '')"])
-        if f.money_type:
-            where.append("r.money_type = ?")
-            params.append(f.money_type)
-        if f.date_from:
-            where.append("r.date >= ?")
-            params.append(f.date_from)
-        if f.date_to:
-            where.append("r.date <= ?")
-            params.append(f.date_to)
-        _amount_clauses(f, "r.amount", where, params)
-        base = ("FROM debt_repayments r LEFT JOIN wallets w ON w.id=r.money_type "
-                + ("WHERE " + " AND ".join(where) if where else ""))
+        order_clause = _build_order_clause(f.order_by, f.order_dir, _REPAYMENT_SORT, "r")
+        base, params = _repayment_search_base(f)
         with self._conn() as c:
             count, total = c.execute(
                 f"SELECT COUNT(*), COALESCE(SUM(r.amount), 0) {base}", params).fetchone()
             query = (
                 f"SELECT r.*,COALESCE(w.name,r.money_type) AS wallet_name {base} "
-                "ORDER BY r.date DESC, r.id DESC")
+                f"{order_clause}")
             query_params = params
             if limit is not None:
                 query += " LIMIT ? OFFSET ?"
                 query_params = [*params, limit, offset]
             rows = c.execute(query, query_params).fetchall()
         return rows, count, total
+
+    def has_matching_repayment_comments(self, f: RepaymentFilter) -> bool:
+        """Return True if any repayment matching `f` (across all pages) has a non-empty comment."""
+        base, params = _repayment_search_base(f)
+        separator = " AND " if " WHERE " in base else " WHERE "
+        with self._conn() as c:
+            found = c.execute(
+                f"SELECT EXISTS(SELECT 1 {base}{separator}COALESCE(r.comment, '') <> '')",
+                params).fetchone()[0]
+        return bool(found)
 
     # ---------- Balances ----------
     def get_balances(self) -> dict:
@@ -1919,30 +2016,29 @@ class Database:
 
     def search_transfers(self, f: TransferFilter, limit: Optional[int] = None, offset: int = 0
                          ) -> tuple[list[sqlite3.Row], int, int]:
-        where, params = _text_clauses(f.text, ["COALESCE(t.comment,'')", "wf.name", "wt.name"])
-        if f.from_wallet_id:
-            where.append("t.from_wallet_id=?"); params.append(f.from_wallet_id)
-        if f.to_wallet_id:
-            where.append("t.to_wallet_id=?"); params.append(f.to_wallet_id)
-        if f.date_from:
-            where.append("t.date>=?"); params.append(f.date_from)
-        if f.date_to:
-            where.append("t.date<=?"); params.append(f.date_to)
-        _amount_clauses(f, "t.amount", where, params)
-        base = ("FROM transfers t JOIN wallets wf ON wf.id=t.from_wallet_id "
-                "JOIN wallets wt ON wt.id=t.to_wallet_id "
-                + ("WHERE "+" AND ".join(where) if where else ""))
+        order_clause = _build_order_clause(f.order_by, f.order_dir, _TRANSFER_SORT, "t")
+        base, params = _transfer_search_base(f)
         with self._conn() as c:
             count, total = c.execute(
                 f"SELECT COUNT(*),COALESCE(SUM(t.amount),0) {base}", params).fetchone()
             query = (f"SELECT t.*,wf.name AS from_wallet,wt.name AS to_wallet {base} "
-                     "ORDER BY t.date DESC,t.id DESC")
+                     f"{order_clause}")
             query_params = params
             if limit is not None:
                 query += " LIMIT ? OFFSET ?"
                 query_params = [*params, limit, offset]
             rows = c.execute(query, query_params).fetchall()
         return rows, count, total
+
+    def has_matching_transfer_comments(self, f: TransferFilter) -> bool:
+        """Return True if any transfer matching `f` (across all pages) has a non-empty comment."""
+        base, params = _transfer_search_base(f)
+        separator = " AND " if " WHERE " in base else " WHERE "
+        with self._conn() as c:
+            found = c.execute(
+                f"SELECT EXISTS(SELECT 1 {base}{separator}COALESCE(t.comment, '') <> '')",
+                params).fetchone()[0]
+        return bool(found)
 
     # ---------- Opening balances & monthly budgets ----------
     def correct_opening_balance(self, wallet_id: str, actual_cents: int) -> dict:

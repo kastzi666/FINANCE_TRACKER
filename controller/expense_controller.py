@@ -289,25 +289,28 @@ class ExpenseController:
     def _search_filter(self, *, text: str = "", category_id: Optional[int] = None,
                        payment_method: Optional[str] = None, date_from_text: str = "",
                        date_to_text: str = "", amount_from_text: str = "",
-                       amount_to_text: str = "") -> ExpenseFilter:
+                       amount_to_text: str = "", order_by: Optional[str] = None,
+                       order_dir: str = "desc") -> ExpenseFilter:
         if payment_method is not None and payment_method not in {
                 wallet_id for wallet_id, _ in self.get_form_data()["payment_methods"]}:
             raise ValueError(t("common.err_unknown_wallet"))
         date_from, date_to = parse_date_range(date_from_text, date_to_text)
         amount_from, amount_to = parse_amount_range(amount_from_text, amount_to_text)   # effective total (primary + secondary)
         return ExpenseFilter(text, category_id, payment_method, date_from, date_to,
-                             amount_from, amount_to)
+                             amount_from, amount_to, order_by=order_by, order_dir=order_dir)
 
     @safe
     def search(self, *, text: str = "", category_id: Optional[int] = None,
                payment_method: Optional[str] = None, date_from_text: str = "",
                date_to_text: str = "", amount_from_text: str = "", amount_to_text: str = "",
+               order_by: Optional[str] = None, order_dir: str = "desc",
                page: int = 1) -> Result:
         """Return paginated expense history in `Result.data` (`{rows, page, pages, count, total_text, filtered, has_comments}`)."""
         flt = self._search_filter(
             text=text, category_id=category_id, payment_method=payment_method,
             date_from_text=date_from_text, date_to_text=date_to_text,
-            amount_from_text=amount_from_text, amount_to_text=amount_to_text)
+            amount_from_text=amount_from_text, amount_to_text=amount_to_text,
+            order_by=order_by, order_dir=order_dir)
         rows, count, total, page, pages = fetch_page(
             lambda limit, offset: self.db.search_expenses(flt, limit, offset), page, PAGE_SIZE)
         return Result.success(data={

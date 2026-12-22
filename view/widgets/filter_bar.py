@@ -96,7 +96,7 @@ class FilterBar(ctk.CTkFrame):
             parent, text=text, width=width, height=34, corner_radius=8,
             fg_color=theme.ACCENT if primary else theme.CARD_ALT,
             hover_color=theme.ACCENT_HOVER if primary else theme.HOVER,
-            text_color="#ffffff" if primary else theme.TEXT, command=command)
+            text_color=theme.ON_ACCENT if primary else theme.TEXT, command=command)
 
     def _combo(self, parent, all_label: str, width: int) -> ctk.CTkComboBox:
         box = ctk.CTkComboBox(parent, values=[all_label], width=width, height=34,

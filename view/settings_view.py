@@ -210,7 +210,8 @@ class SettingsView(BaseView):
             text=t("common.unsaved_changes") if dirty else "")
         self.preferences_save.configure(
             fg_color=theme.WARNING if dirty else theme.ACCENT,
-            hover_color=theme.WARNING if dirty else theme.ACCENT_HOVER)
+            hover_color=theme.WARNING if dirty else theme.ACCENT_HOVER,
+            text_color=theme.ON_WARNING if dirty else theme.ON_ACCENT)
 
     def _save_preferences(self) -> None:
         if notify_result(self, self.app.settings.save_preferences(self._preferences_form())):
@@ -335,7 +336,8 @@ class SettingsView(BaseView):
         del_txt = t("common.delete")
         ctk.CTkButton(
             actions, text=del_txt, width=btn_width(del_txt, min_w=90),
-            fg_color=theme.DANGER, hover_color=theme.DANGER_HOVER,
+            fg_color=theme.DANGER_SOLID, hover_color=theme.DANGER_SOLID_HOVER,
+            text_color=theme.ON_DANGER,
             command=self._delete_wallet
         ).pack(side="left")
         note_lbl = ctk.CTkLabel(
@@ -417,7 +419,8 @@ class SettingsView(BaseView):
         self.wallet_dirty.configure(text=t("common.unsaved_changes") if dirty else "")
         self.wallet_save.configure(
             fg_color=theme.WARNING if dirty else theme.ACCENT,
-            hover_color=theme.WARNING if dirty else theme.ACCENT_HOVER)
+            hover_color=theme.WARNING if dirty else theme.ACCENT_HOVER,
+            text_color=theme.ON_WARNING if dirty else theme.ON_ACCENT)
 
     def _load_wallets(self, select_id: str | None = None) -> None:
         wallets = self.app.settings.get_wallets_with_balances()
@@ -767,7 +770,8 @@ class SettingsView(BaseView):
             (t("settings.rec_toggle"), self._toggle_recurring, False),
             (t("settings.rec_generate_now"), self._generate_recurring, False),
         )):
-            kw = ({"fg_color": theme.DANGER, "hover_color": theme.DANGER_HOVER}
+            kw = ({"fg_color": theme.DANGER_SOLID, "hover_color": theme.DANGER_SOLID_HOVER,
+                   "text_color": theme.ON_DANGER}
                   if danger else {})
             ctk.CTkButton(
                 actions, text=txt, width=btn_width(txt, min_w=72, pad=24),

@@ -7,8 +7,9 @@ import customtkinter as ctk
 from services.i18n import t
 from view import theme
 from view.history_view import HistoryView
-from view.widgets import (DateEntry, EuroEntry, WalletPicker, ask_confirm,
-                          call_with_confirmation, notify_result, show_message, show_toast)
+from view.widgets import (DateEntry, EuroEntry, FormError, WalletPicker,
+                          call_with_confirmation, handle_save_result, notify_result,
+                          show_message, show_toast)
 from view.widgets.tooltip import Tooltip
 from view.widgets.utils import btn_width
 
@@ -25,6 +26,7 @@ class TransferView(HistoryView):
         ("amount",      "common.amount",     150, "e", False, 150),
         ("comment",     "common.comment",    250, "w", True,  120),
     ]
+    SORT_KEY_MAP = {"from_wallet": "from", "to_wallet": "to"}
 
     def build(self) -> None:
         self._editing_id: Optional[int] = None
@@ -57,6 +59,7 @@ class TransferView(HistoryView):
         self.save_btn = ctk.CTkButton(
             actions, text=t("common.save"), width=save_w,
             fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+            text_color=theme.ON_ACCENT,
             command=self._save,
         )
         self.save_btn.grid(row=0, column=0, padx=(0, 8))
@@ -89,6 +92,10 @@ class TransferView(HistoryView):
                      ).grid(row=3, column=1, sticky="w", padx=20)
         self.comment = ctk.CTkEntry(card, placeholder_text=t("common.optional"))
         self.comment.grid(row=4, column=1, columnspan=2, sticky="ew", padx=20, pady=(2, 12))
+
+        self.form_error = FormError(card)
+        self.form_error.grid(row=5, column=0, columnspan=3, sticky="ew", padx=20, pady=(0, 10))
+        self.form_error.clear()
 
     def _build_history(self) -> None:
         all_lbl = t("transfer.all_wallets")
@@ -127,18 +134,19 @@ class TransferView(HistoryView):
         return t("transfer.empty_filtered"), t("transfer.empty_all")
 
     def _save(self) -> None:
+        if hasattr(self, "form_error"):
+            self.form_error.clear()
         self.date.commit()
         from_id = self.from_picker.get()
         to_id = self.to_picker.get()
         if from_id and from_id == to_id:
-            show_message(self, t("transfer.same_wallet_msg"),
-                         t("transfer.invalid_title"), "warning")
+            self.form_error.show(t("transfer.same_wallet_msg"))
             return
         res = call_with_confirmation(
             self, lambda **c: self.app.transfers.save(
                 self.date.get(), from_id, to_id, self.amount.get(),
                 self.comment.get(), transfer_id=self._editing_id, **c))
-        if res is not None and notify_result(self, res):
+        if res is not None and handle_save_result(self, res, self.form_error):
             self._clear()
 
     def _set_editing(self, transfer_id: Optional[int]) -> None:
@@ -153,6 +161,8 @@ class TransferView(HistoryView):
             self.history.highlight(self._editing_id)
 
     def _clear(self) -> None:
+        if hasattr(self, "form_error"):
+            self.form_error.clear()
         self._set_editing(None)
         self.date.reset_today()
         self.amount.clear()
@@ -163,6 +173,8 @@ class TransferView(HistoryView):
         self._clear()
 
     def _start_edit(self, transfer_id: int) -> None:
+        if hasattr(self, "form_error"):
+            self.form_error.clear()
         row = self.app.transfers.get(transfer_id)
         if row is None:
             return
@@ -175,10 +187,7 @@ class TransferView(HistoryView):
         self.comment.insert(0, row["comment"])
 
     def _delete(self, transfer_id: int) -> None:
-        if not ask_confirm(self, t("transfer.delete_confirm"),
-                           title=t("transfer.delete_title"),
-                           confirm_text=t("common.delete")):
-            return
+        """Delete `transfer_id` immediately (still confirming negative balance) and offer an 8s Undo toast."""
         res = call_with_confirmation(
             self, lambda **c: self.app.transfers.delete(transfer_id, **c))
         if res is not None and notify_result(self, res):

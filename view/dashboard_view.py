@@ -222,21 +222,47 @@ class DashboardView(BaseView):
             self._bind_wrap(self.latest_card, empty)
             return
         for row in rows:
-            line = ctk.CTkFrame(self.latest_card, fg_color="transparent")
-            line.pack(fill="x", padx=16, pady=3)
+            line = ctk.CTkFrame(self.latest_card, fg_color="transparent", corner_radius=6,
+                                cursor="hand2")
+            line.pack(fill="x", padx=12, pady=2)
             display_date = date.fromisoformat(row["date"]).strftime("%d/%m/%Y")
-            ctk.CTkLabel(line, text=display_date, width=82, anchor="w",
-                         font=theme.font(12), text_color=theme.TEXT_MUTED
-                         ).pack(side="left", padx=(0, 6))
+            date_lbl = ctk.CTkLabel(line, text=display_date, width=82, anchor="w",
+                                    font=theme.font(12), text_color=theme.TEXT_MUTED,
+                                    cursor="hand2")
+            date_lbl.pack(side="left", padx=(4, 6), pady=2)
             marker = "⇄" if row["type"] == "transfer" else ("+" if row["type"] == "income" else "−")
             amt_txt = f"{marker} {format_money(abs(row['amount']) / 100)}"
-            ctk.CTkLabel(line, text=amt_txt, anchor="e",
-                         text_color=(theme.ACCENT_SOFT if row["type"] == "income"
-                                     else theme.TEXT_MUTED),
-                         font=theme.font(12, "bold")).pack(side="right", padx=(6, 0))
-            ctk.CTkLabel(line, text=row["label"], anchor="w", justify="left",
-                         wraplength=150, font=theme.font(12)
-                         ).pack(side="left", fill="x", expand=True)
+            amt_lbl = ctk.CTkLabel(line, text=amt_txt, anchor="e",
+                                   text_color=(theme.ACCENT_SOFT if row["type"] == "income"
+                                               else theme.TEXT_MUTED),
+                                   font=theme.font(12, "bold"), cursor="hand2")
+            amt_lbl.pack(side="right", padx=(6, 4), pady=2)
+            name_lbl = ctk.CTkLabel(line, text=row["label"], anchor="w", justify="left",
+                                    wraplength=150, font=theme.font(12), cursor="hand2")
+            name_lbl.pack(side="left", fill="x", expand=True, pady=2)
+
+            def _on_click(_e=None, kind=row["type"], rid=row.get("id")):
+                if rid is not None:
+                    self._open_latest_record(kind, rid)
+
+            def _on_enter(_e=None, frame=line):
+                if frame.winfo_exists():
+                    frame.configure(fg_color=theme.HOVER)
+
+            def _on_leave(_e=None, frame=line):
+                if frame.winfo_exists():
+                    frame.configure(fg_color="transparent")
+
+            for widget in (line, date_lbl, amt_lbl, name_lbl):
+                widget.bind("<Button-1>", _on_click)
+                widget.bind("<Enter>", _on_enter)
+                widget.bind("<Leave>", _on_leave)
+
+    def _open_latest_record(self, kind: str, record_id: int) -> None:
+        """Delegate clicking a Latest-transactions row to `MainWindow.open_record`."""
+        top = self.winfo_toplevel()
+        if hasattr(top, "open_record"):
+            top.open_record(kind, record_id)
 
     def _refresh_upcoming(self) -> None:
         for child in self.upcoming_card.winfo_children():

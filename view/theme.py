@@ -7,27 +7,32 @@ from functools import lru_cache
 import customtkinter as ctk
 
 # ---------- Color tokens (defaults to Dark mode until apply() runs) ----------
-BG            = "#14161b"   # root window background
-SIDEBAR       = "#1a1d24"
-CARD          = "#20242c"
-CARD_ALT      = "#262b35"
-BORDER        = "#2e3440"
-HOVER         = "#2c323e"
-NAV_ACTIVE    = "#26325a"
-ACCENT        = "#4f8cff"
-ACCENT_HOVER  = "#3b78ec"
-ACCENT_SOFT   = "#8db4ff"
-SUCCESS       = "#3fb27f"
-WARNING       = "#e0a030"
-DANGER        = "#e5534b"
-DANGER_HOVER  = "#c9443d"
-DANGER_BG     = "#3a1f22"
-DEBT_BG       = "#7a2d35"
-SURPLUS_BG    = "#1f6a4a"
-CLEAR_BG      = "#3a414d"
-SECONDARY_BG  = "transparent"
-TEXT          = "#e6e8ee"
-TEXT_MUTED    = "#8b93a3"
+BG                 = "#14161b"   # root window background
+SIDEBAR            = "#1a1d24"
+CARD               = "#20242c"
+CARD_ALT           = "#262b35"
+BORDER             = "#2e3440"
+HOVER              = "#2c323e"
+NAV_ACTIVE         = "#26325a"
+ACCENT             = "#2f6fe0"
+ACCENT_HOVER       = "#2762cc"
+ACCENT_SOFT        = "#8db4ff"
+ON_ACCENT          = "#ffffff"
+SUCCESS            = "#3fb27f"
+WARNING            = "#e0a030"
+ON_WARNING         = "#14161b"
+DANGER             = "#f26b63"   # text/icon danger color on dark surfaces (WCAG AA >= 4.5:1)
+DANGER_HOVER       = "#c9443d"
+DANGER_SOLID       = "#c9443d"   # solid danger button background with ON_DANGER text
+DANGER_SOLID_HOVER = "#b03630"
+ON_DANGER          = "#ffffff"
+DANGER_BG          = "#3a1f22"
+DEBT_BG            = "#7a2d35"
+SURPLUS_BG         = "#1f6a4a"
+CLEAR_BG           = "#3a414d"
+SECONDARY_BG       = "transparent"
+TEXT               = "#e6e8ee"
+TEXT_MUTED         = "#969fae"   # WCAG AA >= 4.5:1 on CARD_ALT (#262b35)
 # Chart categorical palette (8 distinct muted tones readable on both dark and light cards)
 CHART_COLORS = ["#4f8cff", "#3fb27f", "#e0a030", "#e5534b",
                 "#a78bfa", "#2dd4bf", "#f472b6", "#94a3b8"]
@@ -39,19 +44,25 @@ CURRENT_MODE = "dark"
 _DARK = {
     "BG": "#14161b", "SIDEBAR": "#1a1d24", "CARD": "#20242c", "CARD_ALT": "#262b35",
     "BORDER": "#2e3440", "HOVER": "#2c323e", "NAV_ACTIVE": "#26325a",
-    "ACCENT": "#4f8cff", "ACCENT_HOVER": "#3b78ec", "ACCENT_SOFT": "#8db4ff",
-    "SUCCESS": "#3fb27f", "WARNING": "#e0a030", "DANGER": "#e5534b",
-    "DANGER_HOVER": "#c9443d", "DANGER_BG": "#3a1f22", "TEXT": "#e6e8ee",
-    "TEXT_MUTED": "#8b93a3", "DEBT_BG": "#7a2d35", "SURPLUS_BG": "#1f6a4a",
+    "ACCENT": "#2f6fe0", "ACCENT_HOVER": "#2762cc", "ACCENT_SOFT": "#8db4ff",
+    "ON_ACCENT": "#ffffff",
+    "SUCCESS": "#3fb27f", "WARNING": "#e0a030", "ON_WARNING": "#14161b",
+    "DANGER": "#f26b63", "DANGER_HOVER": "#c9443d",
+    "DANGER_SOLID": "#c9443d", "DANGER_SOLID_HOVER": "#b03630", "ON_DANGER": "#ffffff",
+    "DANGER_BG": "#3a1f22", "TEXT": "#e6e8ee", "TEXT_MUTED": "#969fae",
+    "DEBT_BG": "#7a2d35", "SURPLUS_BG": "#1f6a4a",
     "CLEAR_BG": "#3a414d", "SECONDARY_BG": "transparent",
 }
 _LIGHT = {
     "BG": "#f4f6f8", "SIDEBAR": "#e7ebf0", "CARD": "#ffffff", "CARD_ALT": "#edf0f4",
     "BORDER": "#cbd2dc", "HOVER": "#dce3eb", "NAV_ACTIVE": "#d4e2ff",
     "ACCENT": "#2563eb", "ACCENT_HOVER": "#1d4ed8", "ACCENT_SOFT": "#1e40af",
-    "SUCCESS": "#16804a", "WARNING": "#a65b00", "DANGER": "#b42318",
-    "DANGER_HOVER": "#912018", "DANGER_BG": "#fee4e2", "TEXT": "#1f2937",
-    "TEXT_MUTED": "#596579", "DEBT_BG": "#9f2f3f", "SURPLUS_BG": "#2f7d5a",
+    "ON_ACCENT": "#ffffff",
+    "SUCCESS": "#127342", "WARNING": "#9a5400", "ON_WARNING": "#ffffff",
+    "DANGER": "#b42318", "DANGER_HOVER": "#912018",
+    "DANGER_SOLID": "#b42318", "DANGER_SOLID_HOVER": "#912018", "ON_DANGER": "#ffffff",
+    "DANGER_BG": "#fee4e2", "TEXT": "#1f2937", "TEXT_MUTED": "#546074",
+    "DEBT_BG": "#9f2f3f", "SURPLUS_BG": "#2f7d5a",
     "CLEAR_BG": "#dde3ea", "SECONDARY_BG": "transparent",
 }
 

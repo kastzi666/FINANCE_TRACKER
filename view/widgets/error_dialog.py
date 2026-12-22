@@ -38,7 +38,8 @@ class ErrorDialog(_Dialog):
                       corner_radius=8, fg_color=theme.CARD_ALT, hover_color=theme.HOVER,
                       text_color=theme.TEXT, command=self._open).grid(row=0, column=0, padx=6)
         ctk.CTkButton(row, text="OK", width=btn_width("OK", min_w=110), height=34, corner_radius=8,
-                      fg_color=theme.DANGER, hover_color=theme.DANGER_HOVER,
+                      fg_color=theme.DANGER_SOLID, hover_color=theme.DANGER_SOLID_HOVER,
+                      text_color=theme.ON_DANGER,
                       command=self._cancel).grid(row=0, column=1, padx=6)
         self.bind("<Return>", lambda e: self._cancel())
 

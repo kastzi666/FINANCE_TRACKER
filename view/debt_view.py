@@ -12,7 +12,7 @@ from view import theme
 from view.base_view import BaseView
 from controller.debt_controller import PAGE_SIZE
 from view.debt_actions import open_repayment_dialog
-from view.widgets import (FilterBar, HistoryTree, DebtStrip, Pager, ask_confirm, notify_result,
+from view.widgets import (FilterBar, HistoryTree, DebtStrip, Pager, notify_result,
                           show_message, show_toast)
 from view.widgets.utils import btn_width
 
@@ -28,6 +28,7 @@ class DebtView(BaseView):
         ("method",  "debt.col_from",  160, "w", True,  160),
         ("comment", "common.comment", 400, "w", True,  160),
     ]
+    SORT_KEY_MAP = {"method": "wallet"}
 
     def _history_columns(self) -> list[tuple[str, str, int, str, bool, int]]:
         return [
@@ -41,6 +42,7 @@ class DebtView(BaseView):
     def build(self) -> None:
         self._page, self._pages = 1, 1
         self._applied: dict = {}                     # active filter kwargs (initialized in _build_history)
+        self._sort: dict = {"order_by": "date", "order_dir": "desc"}
 
         self.body.grid_columnconfigure(0, weight=1)
         self.body.grid_rowconfigure(1, weight=0)
@@ -78,11 +80,19 @@ class DebtView(BaseView):
         self.history = HistoryTree(
             card, self._history_columns(),
             on_edit=self._edit, on_delete=self._delete, on_repeat=self._repeat,
+            on_sort=self._on_sort,
         )
-        self.history.grid(row=3, column=0, sticky="nsew", padx=20, pady=(0, 4))
+        self.history.set_sort("date", "desc")
+        self.history.grid(row=3, column=0, sticky="nsew", padx=20, pady=(0, 2))
+
+        self.hint_label = ctk.CTkLabel(
+            card, text=t("tree.hint"), anchor="w",
+            font=theme.font(11), text_color=theme.TEXT_MUTED,
+        )
+        self.hint_label.grid(row=4, column=0, sticky="w", padx=20, pady=(0, 4))
 
         self.pager = Pager(card, self._go_to)
-        self.pager.grid(row=4, column=0, pady=(0, 8))
+        self.pager.grid(row=5, column=0, pady=(0, 8))
 
     # ==================================================================
     #  Data loading
@@ -94,7 +104,7 @@ class DebtView(BaseView):
 
     def _apply_filters(self) -> None:
         query = self.filters.query()
-        res = self.app.debt.search(page=1, **query)
+        res = self.app.debt.search(page=1, **query, **self._sort)
         if not res.ok:                                  # e.g. malformed date or amount range
             show_message(self, res.message, t("filter.invalid_title"), "error")
             return
@@ -106,14 +116,21 @@ class DebtView(BaseView):
         self._page = 1
         self._load_history()
 
+    def _on_sort(self, col_key: str, direction: str) -> None:
+        """Persist the active column sort across pagination/filters and reload from page 1."""
+        sort_key = self.SORT_KEY_MAP.get(col_key, col_key)
+        self._sort = {"order_by": sort_key, "order_dir": direction}
+        self._page = 1
+        self._load_history()
+
     def _go_to(self, page: int) -> None:
         self._page = page
         self._load_history()
         self.history.scroll_top()
 
     def _load_history(self) -> None:
-        """Query the current page using the committed filter state (also invoked on notifier refreshes)."""
-        res = self.app.debt.search(page=self._page, **self._applied)
+        """Query the current page using the committed filter and sort state (also invoked on notifier refreshes)."""
+        res = self.app.debt.search(page=self._page, **self._applied, **self._sort)
         if res.ok:
             self._render_history(res.data)
         else:
@@ -130,7 +147,8 @@ class DebtView(BaseView):
         empty = (t("debt.empty_filtered") if d["filtered"] else t("debt.empty_all"))
         self.history.set_rows([(r["id"], (r["date"], r["amount"], r["method"], r["comment"]))
                                for r in d["rows"]], empty)
-        self.history.set_comment_visible(any(row["comment"] for row in d["rows"]))
+        has_comments = d["has_comments"] if "has_comments" in d else any(row["comment"] for row in d["rows"])
+        self.history.set_comment_visible(has_comments)
 
     def _export_filtered(self) -> None:
         path = filedialog.asksaveasfilename(
@@ -139,7 +157,7 @@ class DebtView(BaseView):
             filetypes=[("Excel", "*.xlsx")])
         if not path:
             return
-        result = self.app.debt.search_all(**self._applied)
+        result = self.app.debt.search_all(**self._applied, **self._sort)
         if not result.ok:
             notify_result(self, result)
             return
@@ -175,12 +193,10 @@ class DebtView(BaseView):
         open_repayment_dialog(self, self.app, repeat_from_id=repayment_id)
 
     def _delete(self, repayment_id: int) -> None:
-        if ask_confirm(self, t("debt.delete_confirm"),
-                       title=t("debt.delete_title"),
-                       confirm_text=t("common.delete")):
-            res = self.app.debt.delete_repayment(repayment_id)
-            if notify_result(self, res):
-                snapshot = res.data
-                show_toast(self, t("debt.msg_deleted"), "success", 8000,
-                           t("common.undo"),
-                           lambda: notify_result(self, self.app.restore_deleted(snapshot)))
+        """Delete `repayment_id` immediately and offer an 8s Undo toast."""
+        res = self.app.debt.delete_repayment(repayment_id)
+        if notify_result(self, res):
+            snapshot = res.data
+            show_toast(self, t("debt.msg_deleted"), "success", 8000,
+                       t("common.undo"),
+                       lambda: notify_result(self, self.app.restore_deleted(snapshot)))

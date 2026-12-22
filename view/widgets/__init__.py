@@ -2,6 +2,7 @@
 from view.widgets.datepicker import DateEntry, DatePickerPopup
 from view.widgets.euro_entry import EuroEntry
 from view.widgets.filter_bar import FilterBar
+from view.widgets.form_error import FormError
 from view.widgets.history_tree import HistoryTree
 from view.widgets.icon_button import IconButton
 from view.widgets.debt_strip import DebtStrip
@@ -9,8 +10,8 @@ from view.widgets.multi_select import MultiSelectDropdown
 from view.widgets.pager import Pager
 from view.widgets.popups import (ask_confirm, ask_edit_subcategory, ask_debt_repayment,
                                  ask_new_subcategory,
-                                 ask_text, call_with_confirmation, notify_result, show_message,
-                                 show_toast)
+                                 ask_text, call_with_confirmation, handle_save_result,
+                                 notify_result, show_message, show_toast)
 from view.widgets.wallet_picker import WalletPicker
 from view.widgets.tooltip import Tooltip
 from view.widgets.mini_bars import MiniBars

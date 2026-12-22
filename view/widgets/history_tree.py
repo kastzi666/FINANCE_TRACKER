@@ -65,12 +65,15 @@ class HistoryTree(ctk.CTkFrame):
 
     def __init__(self, master, columns: Sequence[tuple], on_edit: Callable[[int], None],
                  on_delete: Callable[[int], None],
-                 on_repeat: Optional[Callable[[int], None]] = None):
+                 on_repeat: Optional[Callable[[int], None]] = None,
+                 on_sort: Optional[Callable[[str, str], None]] = None,
+                 sortable_columns: Optional[Sequence[str]] = None):
         super().__init__(master, fg_color="transparent")
         _ensure_style(self)
         s = get_scaling(self)
         self._on_edit, self._on_delete = on_edit, on_delete
         self._on_repeat = on_repeat
+        self._on_sort = on_sort
         self._place_pending = False                       # debounce flag for floating button placement
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -78,12 +81,25 @@ class HistoryTree(ctk.CTkFrame):
         # Dedicated trailing column reserving space so floating action buttons never overlap data cells
         action_width = ACTION_W if on_repeat is not None else TWO_ACTION_W
         columns = [*columns, ("_actions", "", action_width, "w", False, action_width)]
+        self._base_headings: dict[str, str] = {c[0]: c[1] for c in columns}
+        if on_sort is None:
+            self._sortable: set[str] = set()
+        elif sortable_columns is None:
+            self._sortable = {c[0] for c in columns if c[0] != "_actions"}
+        else:
+            self._sortable = {k for k in sortable_columns if k != "_actions"}
+        self._sort_col: Optional[str] = None
+        self._sort_dir: str = "desc"
 
         self.tree = ttk.Treeview(self, columns=[c[0] for c in columns], show="headings",
                                  selectmode="browse", style=STYLE)
         for key, heading, width, anchor, stretch, *rest in columns:
             minw = rest[0] if rest else 50                      # optional 6th tuple item
-            self.tree.heading(key, text=heading, anchor=anchor)
+            if key in self._sortable:
+                self.tree.heading(key, text=heading, anchor=anchor,
+                                  command=lambda k=key: self._on_heading_click(k))
+            else:
+                self.tree.heading(key, text=heading, anchor=anchor)
             self.tree.column(key, width=round(width * s), minwidth=round(minw * s),
                              anchor=anchor, stretch=stretch)
         self._widths = {c[0]: round(c[2] * s) for c in columns}
@@ -129,6 +145,7 @@ class HistoryTree(ctk.CTkFrame):
         self.tree.bind("<Delete>", lambda e: self._delete_selected())
         if self._on_repeat is not None:
             self.tree.bind("<Control-r>", lambda e: self._repeat_selected())
+        self.tree.bind("<Button-3>", self._on_right_click)
         self.tree.bind("<<TreeviewSelect>>", lambda e: self._schedule_place())
         self.tree.bind("<Configure>", self._on_tree_configure)
 
@@ -223,6 +240,28 @@ class HistoryTree(ctk.CTkFrame):
                 allocated += w
             self.tree.column(k, width=w)
             
+    def set_sort(self, column: Optional[str], direction: str = "desc") -> None:
+        """Update heading sort indicators (`▲` asc / `▼` desc) without triggering `on_sort`."""
+        self._sort_col = column if column in self._sortable else None
+        self._sort_dir = "asc" if str(direction).lower() == "asc" else "desc"
+        arrow = " ▲" if self._sort_dir == "asc" else " ▼"
+        for key, base_text in self._base_headings.items():
+            if key == "_actions":
+                continue
+            label = f"{base_text}{arrow}" if key == self._sort_col else base_text
+            self.tree.heading(key, text=label)
+
+    def _on_heading_click(self, key: str) -> None:
+        """Toggle sort direction for `key` (or activate it) and notify the owning view."""
+        if key not in self._sortable or self._on_sort is None:
+            return
+        if self._sort_col == key:
+            new_dir = "asc" if self._sort_dir == "desc" else "desc"
+        else:
+            new_dir = "desc" if key == "date" else "asc"
+        self.set_sort(key, new_dir)
+        self._on_sort(key, new_dir)
+
     def scroll_top(self) -> None:
         self.tree.yview_moveto(0)
 
@@ -273,6 +312,38 @@ class HistoryTree(ctk.CTkFrame):
          "repeat": self._repeat_selected}.get(action, lambda: None)()
 
     # ---------- Row action handlers (buttons & keyboard) ----------
+    def _build_context_menu(self) -> tk.Menu:
+        """Create a freshly themed `tk.Menu` for the selected row so theme switches apply immediately."""
+        menu = tk.Menu(
+            self.tree, tearoff=0,
+            bg=theme.CARD, fg=theme.TEXT,
+            activebackground=theme.NAV_ACTIVE, activeforeground=theme.TEXT,
+            bd=0, relief="flat",
+        )
+        menu.add_command(label=t("common.edit"), accelerator="Enter", command=self._edit_selected)
+        if self._on_repeat is not None:
+            menu.add_command(label=t("tree.menu_duplicate"), accelerator="Ctrl+R",
+                             command=self._repeat_selected)
+        menu.add_separator()
+        menu.add_command(label=t("common.delete"), accelerator="Delete",
+                         command=self._delete_selected)
+        return menu
+
+    def _on_right_click(self, event) -> None:
+        """Select the row under the cursor and pop up the row-actions context menu."""
+        iid = self.tree.identify_row(event.y)
+        if not iid:
+            return
+        self.tree.selection_set(iid)
+        self.tree.focus(iid)
+        self._schedule_place()
+        menu = self._build_context_menu()
+        self._context_menu = menu
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+
     def _edit_selected(self) -> None:
         rid = self.selected_id()
         if rid is not None:

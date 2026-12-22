@@ -44,12 +44,20 @@ class DebtStrip(ctk.CTkFrame):
         self.button = ctk.CTkButton(self, text=init_txt, width=btn_width(init_txt, min_w=130),
                                     height=ACTION_H, corner_radius=10, font=theme.font(13, "bold"),
                                     fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                                    text_color=theme.ON_ACCENT,
                                     command=on_click)
         self.button.grid(row=0, column=3, padx=(8, 20), pady=12)
 
     def update_status(self, status: dict) -> None:
         """Apply a `debt_controller.debt_status(...)` descriptor to the banner."""
-        frame_color, value_color, btn_color, btn_hover = STYLES.get(status["kind"], DEFAULT_STYLE)
+        styles = {
+            KIND_DEBT: (theme.DANGER_BG, theme.DANGER, theme.DANGER_SOLID,
+                        theme.DANGER_SOLID_HOVER, theme.ON_DANGER),
+            KIND_SURPLUS: (theme.CARD, theme.SUCCESS, theme.ACCENT,
+                           theme.ACCENT_HOVER, theme.ON_ACCENT),
+        }
+        default = (theme.CARD, theme.TEXT_MUTED, theme.ACCENT, theme.ACCENT_HOVER, theme.ON_ACCENT)
+        frame_color, value_color, btn_color, btn_hover, btn_text = styles.get(status["kind"], default)
         self.configure(fg_color=frame_color)
         self.title_label.configure(text=status["title"])
         self.value_label.configure(text=status["amount_text"], text_color=value_color)
@@ -60,4 +68,5 @@ class DebtStrip(ctk.CTkFrame):
             width=btn_width(btn_txt, min_w=130),
             fg_color=btn_color,
             hover_color=btn_hover,
+            text_color=btn_text,
         )

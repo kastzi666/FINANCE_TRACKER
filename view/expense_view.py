@@ -19,8 +19,8 @@ from controller.common import parse_amount
 from services.i18n import t
 from view import theme
 from view.history_view import HistoryView
-from view.widgets import (DateEntry, EuroEntry, ManageCategoriesDialog, WalletPicker,
-                          ask_confirm, call_with_confirmation, notify_result,
+from view.widgets import (DateEntry, EuroEntry, FormError, ManageCategoriesDialog, WalletPicker,
+                          call_with_confirmation, handle_save_result, notify_result,
                           show_message, show_toast)
 from view.widgets.tooltip import Tooltip
 from view.widgets.utils import btn_width
@@ -39,6 +39,7 @@ class ExpenseView(HistoryView):
         ("method",   "common.wallet",    150, "w", False, 150),
         ("comment",  "common.comment",   250, "w", True,  120),
     ]
+    SORT_KEY_MAP = {"method": "wallet"}
 
     # ==================================================================
     #  Build
@@ -151,6 +152,10 @@ class ExpenseView(HistoryView):
         self.comment.grid(row=5, column=2, sticky="new", padx=(12, 16), pady=(2, 12))
         self.comment.bind("<Return>", lambda e: self._save())
 
+        self.form_error = FormError(card)
+        self.form_error.grid(row=6, column=0, columnspan=3, sticky="ew", padx=16, pady=(0, 10))
+        self.form_error.clear()
+
         # --- Header action buttons ---
         actions = ctk.CTkFrame(card, fg_color="transparent")
         actions.grid(row=0, column=2, sticky="e", padx=16, pady=(12, 4))
@@ -165,6 +170,7 @@ class ExpenseView(HistoryView):
         self.save_btn = ctk.CTkButton(actions, text=t("common.save"), width=save_w, height=38,
                                       corner_radius=10, font=theme.font(14, "bold"),
                                       fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                                      text_color=theme.ON_ACCENT,
                                       command=self._save)
         self.save_btn.grid(row=0, column=0, padx=(0, 8))
         Tooltip(self.save_btn, t("common.save_shortcut"))
@@ -421,8 +427,10 @@ class ExpenseView(HistoryView):
     #  Save, edit, repeat & delete
     # ==================================================================
     def _save(self) -> None:
+        if hasattr(self, "form_error"):
+            self.form_error.clear()
         if self._opt is None:
-            show_message(self, t("expense.select_or_add_sub_msg"), t("common.warning"), "warning")
+            self.form_error.show(t("expense.select_or_add_sub_msg"))
             return
         self.date.commit()
         was_edit = self._editing_id is not None
@@ -442,7 +450,7 @@ class ExpenseView(HistoryView):
 
         if res is None:                                   # user declined confirmation -> keep form state
             return
-        if notify_result(self, res):
+        if handle_save_result(self, res, self.form_error):
             # New expense: retain date/category/subcategory/wallet for rapid back-to-back entry.
             self._reset_form(full=was_edit)
             if not was_edit:
@@ -476,6 +484,8 @@ class ExpenseView(HistoryView):
 
     def _reset_form(self, full: bool = True) -> None:
         """Reset form state (`full=True` restores remembered defaults; `full=False` clears only amount/comment)."""
+        if hasattr(self, "form_error"):
+            self.form_error.clear()
         self._set_editing(None)
         self.comment.delete(0, "end")
         if full:
@@ -501,6 +511,8 @@ class ExpenseView(HistoryView):
     # ==================================================================
     def _start_edit(self, expense_id: int) -> None:
         """Populate the form for editing `expense_id` (triggered by Treeview `✎` button or `Enter`)."""
+        if hasattr(self, "form_error"):
+            self.form_error.clear()
         data = self.app.expenses.get(expense_id)
         if data is None:
             show_message(self, t("history.entry_missing_msg"), t("common.warning"), "warning")
@@ -571,18 +583,15 @@ class ExpenseView(HistoryView):
         self._focus_first()
 
     def _delete(self, expense_id: int) -> None:
-        """Prompt for confirmation and delete `expense_id`, offering an Undo toast on success."""
-        if ask_confirm(self, t("expense.delete_confirm"),
-                       title=t("expense.delete_title"),
-                       confirm_text=t("common.delete")):
-            res = call_with_confirmation(
-                self, lambda **c: self.app.expenses.delete(expense_id, **c))
-            if res is not None:
-                if notify_result(self, res):
-                    snapshot = res.data
-                    show_toast(self, t("history.entry_deleted_toast"), "success", 8000,
-                               t("common.undo"),
-                               lambda: notify_result(self, self.app.restore_deleted(snapshot)))
+        """Delete `expense_id` immediately (still confirming surplus) and offer an 8s Undo toast."""
+        res = call_with_confirmation(
+            self, lambda **c: self.app.expenses.delete(expense_id, **c))
+        if res is not None:
+            if notify_result(self, res):
+                snapshot = res.data
+                show_toast(self, t("history.entry_deleted_toast"), "success", 8000,
+                           t("common.undo"),
+                           lambda: notify_result(self, self.app.restore_deleted(snapshot)))
 
     def _set_editing(self, expense_id: Optional[int]) -> None:
         self._editing_id = expense_id

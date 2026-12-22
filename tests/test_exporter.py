@@ -100,7 +100,7 @@ class TestExportHistory(unittest.TestCase):
             ws = wb["Ιστορικό"]
             self.assertEqual([c.value for c in ws[1]],
                              ["Ημερομηνία", "Κατηγορία", "Υποκατηγορία",
-                              "Έσοδα", "Έξοδα", "Μέθοδος", "Σχόλια"])
+                              "Έσοδα", "Έξοδα", "Λογαριασμός", "Σχόλια"])
             self.assertEqual([c.value for c in ws[2]],
                              ["2026-11-03", "Αποπληρωμή οφειλής", None,
                               None, 15.5, "Account B", "Test repay"])

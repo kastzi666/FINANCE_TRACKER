@@ -318,6 +318,23 @@ class MainWindow(ctk.CTk):
             pass
 
     # ---------- Navigation ----------
+    _RECORD_KIND_TABS = {
+        "income": "income",
+        "expense": "expenses",
+        "transfer": "transfers",
+    }
+
+    def open_record(self, kind: str, record_id: int) -> None:
+        """Switch to the tab for `kind` (`income`/`expense`/`transfer`), refresh if stale,
+        and highlight `record_id` when it is present on the current page."""
+        tab_key = self._RECORD_KIND_TABS.get(kind)
+        if tab_key is None:
+            return
+        self.show_view(tab_key)
+        view = self._views.get(tab_key)
+        if view is not None and hasattr(view, "history"):
+            view.history.highlight(record_id)
+
     def show_view(self, key: str) -> None:
         if key not in self._views:                              # instantiate view lazily on first visit
             cls = next(c for k, _, c in NAV_ITEMS if k == key)

@@ -78,6 +78,7 @@ MIGRATED_MODULES = (
     "view/widgets/euro_entry.py",
     "view/widgets/expense_amount_fields.py",
     "view/widgets/filter_bar.py",
+    "view/widgets/form_error.py",
     "view/widgets/history_tree.py",
     "view/widgets/icon_button.py",
     "view/widgets/mini_bars.py",
@@ -367,11 +368,15 @@ class ShellTranslationTests(unittest.TestCase):
         self.assertEqual(CsvImportDialog._header_guess(en_headers, "wallet"), "Account")
         self.assertEqual(CsvImportDialog._header_guess(en_headers, "comment"), "Comments")
 
-        el_headers = ["Ημερομηνία", "Κατηγορία", "Υποκατηγορία", "Έξοδα", "Μέθοδος", "Σχόλια"]
+        el_headers = ["Ημερομηνία", "Κατηγορία", "Υποκατηγορία", "Έξοδα", "Λογαριασμός", "Σχόλια"]
         self.assertEqual(CsvImportDialog._header_guess(el_headers, "date"), "Ημερομηνία")
         self.assertEqual(CsvImportDialog._header_guess(el_headers, "amount"), "Έξοδα")
-        self.assertEqual(CsvImportDialog._header_guess(el_headers, "wallet"), "Μέθοδος")
+        self.assertEqual(CsvImportDialog._header_guess(el_headers, "wallet"), "Λογαριασμός")
         self.assertEqual(CsvImportDialog._header_guess(el_headers, "comment"), "Σχόλια")
+
+        # Legacy Greek export header alias ("Μέθοδος") remains recognized for older CSV exports
+        legacy_el_headers = ["Ημερομηνία", "Κατηγορία", "Υποκατηγορία", "Έξοδα", "Μέθοδος", "Σχόλια"]
+        self.assertEqual(CsvImportDialog._header_guess(legacy_el_headers, "wallet"), "Μέθοδος")
 
 
 def _safe_destroy_root(win) -> None:

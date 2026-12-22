@@ -172,30 +172,34 @@ class DebtController:
 
     def _search_filter(self, *, text: str = "", money_type: Optional[str] = None,
                        date_from_text: str = "", date_to_text: str = "", amount_from_text: str = "",
-                       amount_to_text: str = "") -> RepaymentFilter:
+                       amount_to_text: str = "", order_by: Optional[str] = None,
+                       order_dir: str = "desc") -> RepaymentFilter:
         if money_type is not None and money_type not in {
                 wallet_id for wallet_id, _ in self.get_filter_options()["money_types"]}:
             raise ValueError(t("debt.err_unknown_wallet"))
         date_from, date_to = parse_date_range(date_from_text, date_to_text)
         amount_from, amount_to = parse_amount_range(amount_from_text, amount_to_text)
-        return RepaymentFilter(text, money_type, date_from, date_to, amount_from, amount_to)
+        return RepaymentFilter(text, money_type, date_from, date_to, amount_from, amount_to,
+                               order_by=order_by, order_dir=order_dir)
 
     @safe
     def search(self, *, text: str = "", money_type: Optional[str] = None,
                date_from_text: str = "", date_to_text: str = "", amount_from_text: str = "",
-               amount_to_text: str = "", page: int = 1) -> Result:
-        """Return paginated repayment history in `Result.data` (`{rows, page, pages, count, total_text, filtered}`)."""
+               amount_to_text: str = "", order_by: Optional[str] = None,
+               order_dir: str = "desc", page: int = 1) -> Result:
+        """Return paginated repayment history in `Result.data` (`{rows, page, pages, count, total_text, filtered, has_comments}`)."""
         flt = self._search_filter(
             text=text, money_type=money_type, date_from_text=date_from_text,
             date_to_text=date_to_text, amount_from_text=amount_from_text,
-            amount_to_text=amount_to_text)
+            amount_to_text=amount_to_text, order_by=order_by, order_dir=order_dir)
         rows, count, total, page, pages = fetch_page(
             lambda limit, offset: self.db.search_debt_repayments(flt, limit, offset),
             page, PAGE_SIZE)
         return Result.success(data={
             "rows": [self._to_row(r) for r in rows], "page": page, "pages": pages,
             "count": count, "total_text": format_eur(from_cents(total)),
-            "filtered": flt.is_active()})
+            "filtered": flt.is_active(),
+            "has_comments": self.db.has_matching_repayment_comments(flt)})
 
     @safe
     def search_all(self, **filters) -> Result:

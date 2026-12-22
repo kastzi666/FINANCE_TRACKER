@@ -75,9 +75,10 @@ STRINGS: dict[str, tuple[str, str]] = {
     "pager.next": ("Επόμενη ›", "Next ›"),
     "pager.page_of": ("Σελίδα {page} / {pages}", "Page {page} / {pages}"),
     "tree.hint": (
-        "Κλικ σε γραμμή: κουμπιά ✎ / ✕ δεξιά   ·   Enter: επεξεργασία   ·   Delete: διαγραφή",
-        "Click row: ✎ / ✕ actions on the right   ·   Enter: edit   ·   Delete: delete",
+        "Κλικ σε γραμμή: ✎ ⧉ ✕  ·  Δεξί κλικ: μενού  ·  Enter: επεξεργασία  ·  Del: διαγραφή  ·  Ctrl+R: αντιγραφή",
+        "Click row: ✎ ⧉ ✕  ·  Right-click: menu  ·  Enter: edit  ·  Del: delete  ·  Ctrl+R: duplicate",
     ),
+    "tree.menu_duplicate": ("Αντιγραφή", "Duplicate"),
     "tree.edit_tooltip": ("Επεξεργασία (Enter)", "Edit (Enter)"),
     "tree.delete_tooltip": ("Διαγραφή (Del)", "Delete (Del)"),
     "tree.repeat_tooltip": ("Αντιγραφή (Ctrl+R)", "Duplicate (Ctrl+R)"),
@@ -120,7 +121,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "income.title_edit": ("Επεξεργασία εσόδου", "Edit income"),
     "income.col_source": ("Πηγή", "Source"),
     "income.all_sources": ("Όλες οι πηγές", "All sources"),
-    "income.all_wallets": ("Όλες οι μορφές", "All accounts"),
+    "income.all_wallets": ("Όλοι οι λογαριασμοί", "All accounts"),
     "income.no_wallets_hint": (
         "Πρόσθεσε λογαριασμό εσόδων στις Ρυθμίσεις.",
         "Add an income-capable account in Settings.",
@@ -140,7 +141,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     ),
     "income.add_source_prompt": ("Όνομα νέας πηγής:", "New source name:"),
     "income.add_source_title": ("Νέα πηγή", "New source"),
-    "income.add_source_placeholder": ("π.χ. Θείος", "e.g. Salary"),
+    "income.add_source_placeholder": ("π.χ. Μισθός", "e.g. Salary"),
     "income.rename_source_prompt": ("Νέο όνομα πηγής:", "New source name:"),
     "income.rename_source_title": ("Μετονομασία πηγής", "Rename source"),
     "income.delete_source_confirm": (
@@ -210,7 +211,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "expense.title_edit": ("Επεξεργασία εξόδου", "Edit expense"),
     "expense.col_item": ("Είδος", "Item"),
     "expense.all_categories": ("Όλες οι κατηγορίες", "All categories"),
-    "expense.all_wallets": ("Όλες οι μορφές", "All accounts"),
+    "expense.all_wallets": ("Όλοι οι λογαριασμοί", "All accounts"),
     "expense.no_wallets_hint": (
         "Πρόσθεσε λογαριασμό με χρήση εξόδων στις Ρυθμίσεις.",
         "Add an expense-capable account in Settings.",

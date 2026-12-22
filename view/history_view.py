@@ -16,6 +16,7 @@ class HistoryView(BaseView):
     """Template view combining a `FilterBar`, `HistoryTree`, `Pager`, filtered `.xlsx` export, and shortcuts."""
 
     COLUMN_SPECS: list[tuple] = []
+    SORT_KEY_MAP: dict[str, str] = {}
 
     def _history_columns(self) -> list[tuple]:
         specs = self.COLUMN_SPECS or getattr(self, "COLUMNS", [])
@@ -24,6 +25,7 @@ class HistoryView(BaseView):
     def _init_history_state(self) -> None:
         self._page, self._pages = 1, 1
         self._applied: dict = {}
+        self._sort: dict = {"order_by": "date", "order_dir": "desc"}
 
     def _build_history(self, *, title: str, search_placeholder: str,
                        primary_all: str, primary_key: str,
@@ -57,11 +59,19 @@ class HistoryView(BaseView):
         self._applied = self.filters.empty_query
 
         self.history = HistoryTree(card, self._history_columns(), on_edit=self._start_edit,
-                                   on_delete=self._delete, on_repeat=self._repeat)
-        self.history.grid(row=3, column=0, sticky="nsew", padx=20, pady=(0, 4))
+                                   on_delete=self._delete, on_repeat=self._repeat,
+                                   on_sort=self._on_sort)
+        self.history.set_sort("date", "desc")
+        self.history.grid(row=3, column=0, sticky="nsew", padx=20, pady=(0, 2))
+
+        self.hint_label = ctk.CTkLabel(
+            card, text=t("tree.hint"), anchor="w",
+            font=theme.font(11), text_color=theme.TEXT_MUTED,
+        )
+        self.hint_label.grid(row=4, column=0, sticky="w", padx=20, pady=(0, 4))
 
         self.pager = Pager(card, self._go_to)
-        self.pager.grid(row=4, column=0, pady=(0, 8))
+        self.pager.grid(row=5, column=0, pady=(0, 8))
 
     def _history_controller(self):
         raise NotImplementedError
@@ -89,7 +99,8 @@ class HistoryView(BaseView):
 
     def _apply_filters(self) -> None:
         query = self.filters.query()
-        res = self._history_controller().search(page=1, **query)
+        sort_kw = getattr(self, "_sort", {})
+        res = self._history_controller().search(page=1, **query, **sort_kw)
         if not res.ok:
             show_message(self, res.message, t("filter.invalid_title"), "error")
             return
@@ -101,14 +112,22 @@ class HistoryView(BaseView):
         self._page = 1
         self._load_history()
 
+    def _on_sort(self, col_key: str, direction: str) -> None:
+        """Persist the active column sort across pagination/filters and reload from page 1."""
+        sort_key = self.SORT_KEY_MAP.get(col_key, col_key)
+        self._sort = {"order_by": sort_key, "order_dir": direction}
+        self._page = 1
+        self._load_history()
+
     def _go_to(self, page: int) -> None:
         self._page = page
         self._load_history()
         self.history.scroll_top()
 
     def _load_history(self) -> None:
-        """Fetch and render the current page using the committed filter dictionary."""
-        res = self._history_controller().search(page=self._page, **self._applied)
+        """Fetch and render the current page using the committed filter and sort state."""
+        sort_kw = getattr(self, "_sort", {})
+        res = self._history_controller().search(page=self._page, **self._applied, **sort_kw)
         if res.ok:
             self._render_history(res.data)
         else:
@@ -140,7 +159,8 @@ class HistoryView(BaseView):
         self.history.highlight(self._editing_id)
 
     def _export_filtered(self) -> None:
-        result = self._history_controller().search_all(**self._applied)
+        sort_kw = getattr(self, "_sort", {})
+        result = self._history_controller().search_all(**self._applied, **sort_kw)
         if not result.ok:
             notify_result(self, result)
             return

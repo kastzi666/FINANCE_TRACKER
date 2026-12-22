@@ -129,6 +129,7 @@ class ManageCategoriesDialog(_TaxonomyDialogBase):
         self.add_cat_btn = ctk.CTkButton(
             cat_btns, text=add_txt, width=btn_width(add_txt, min_w=88), height=32,
             corner_radius=8, fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+            text_color=theme.ON_ACCENT,
             command=self._add_category,
         )
         self.add_cat_btn.grid(row=0, column=0, padx=(0, 6))
@@ -140,7 +141,8 @@ class ManageCategoriesDialog(_TaxonomyDialogBase):
         self.rename_cat_btn.grid(row=0, column=1, padx=(0, 6))
         self.delete_cat_btn = ctk.CTkButton(
             cat_btns, text=del_txt, width=btn_width(del_txt, min_w=88), height=32,
-            corner_radius=8, fg_color=theme.DANGER, hover_color=theme.DANGER_HOVER,
+            corner_radius=8, fg_color=theme.DANGER_SOLID, hover_color=theme.DANGER_SOLID_HOVER,
+            text_color=theme.ON_DANGER,
             command=self._delete_category,
         )
         self.delete_cat_btn.grid(row=0, column=2)
@@ -164,6 +166,7 @@ class ManageCategoriesDialog(_TaxonomyDialogBase):
         self.add_sub_btn = ctk.CTkButton(
             sub_btns, text=add_txt, width=btn_width(add_txt, min_w=88), height=32,
             corner_radius=8, fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+            text_color=theme.ON_ACCENT,
             command=self._add_subcategory,
         )
         self.add_sub_btn.grid(row=0, column=0, padx=(0, 6))
@@ -175,7 +178,8 @@ class ManageCategoriesDialog(_TaxonomyDialogBase):
         self.edit_sub_btn.grid(row=0, column=1, padx=(0, 6))
         self.delete_sub_btn = ctk.CTkButton(
             sub_btns, text=del_txt, width=btn_width(del_txt, min_w=88), height=32,
-            corner_radius=8, fg_color=theme.DANGER, hover_color=theme.DANGER_HOVER,
+            corner_radius=8, fg_color=theme.DANGER_SOLID, hover_color=theme.DANGER_SOLID_HOVER,
+            text_color=theme.ON_DANGER,
             command=self._delete_subcategory,
         )
         self.delete_sub_btn.grid(row=0, column=2)
@@ -511,6 +515,7 @@ class ManageSourcesDialog(_TaxonomyDialogBase):
         self.add_btn = ctk.CTkButton(
             btns, text=add_txt, width=btn_width(add_txt, min_w=96), height=34,
             corner_radius=8, fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+            text_color=theme.ON_ACCENT,
             command=self._add_source,
         )
         self.add_btn.grid(row=0, column=0, padx=(0, 8))
@@ -522,7 +527,8 @@ class ManageSourcesDialog(_TaxonomyDialogBase):
         self.rename_btn.grid(row=0, column=1, padx=(0, 8))
         self.delete_btn = ctk.CTkButton(
             btns, text=del_txt, width=btn_width(del_txt, min_w=96), height=34,
-            corner_radius=8, fg_color=theme.DANGER, hover_color=theme.DANGER_HOVER,
+            corner_radius=8, fg_color=theme.DANGER_SOLID, hover_color=theme.DANGER_SOLID_HOVER,
+            text_color=theme.ON_DANGER,
             command=self._delete_source,
         )
         self.delete_btn.grid(row=0, column=2)

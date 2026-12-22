@@ -494,7 +494,7 @@ class StatsView(BaseView):
             button.configure(
                 fg_color=theme.ACCENT if selected else "transparent",
                 hover_color=theme.ACCENT_HOVER if selected else theme.HOVER,
-                text_color="#ffffff" if selected else theme.TEXT)
+                text_color=theme.ON_ACCENT if selected else theme.TEXT)
 
     def _build_chart(self) -> None:
         card = ctk.CTkFrame(self.stats_content, corner_radius=theme.RADIUS, fg_color=theme.CARD)
@@ -538,6 +538,7 @@ class StatsView(BaseView):
         ctk.CTkButton(
             trend_advanced, text=apply_txt, width=btn_width(apply_txt, min_w=100), height=34,
             corner_radius=8, fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+            text_color=theme.ON_ACCENT,
             command=self._apply_trend_filters).grid(row=0, column=2, padx=(0, 8))
         clear_txt = t("common.clear")
         ctk.CTkButton(
@@ -670,6 +671,7 @@ class StatsView(BaseView):
         ctk.CTkButton(
             filters, text=search_txt, width=btn_width(search_txt, min_w=100), height=34,
             corner_radius=8, fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+            text_color=theme.ON_ACCENT,
             command=self._render_detail_table).grid(row=0, column=1, padx=(8, 0))
         detail_toggle, detail_advanced = self._create_stats_filter_section(
             "detail", filters, self.detail_card)

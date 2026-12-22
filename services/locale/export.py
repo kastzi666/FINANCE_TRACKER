@@ -10,7 +10,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "export.col_subcategory": ("Υποκατηγορία", "Subcategory"),
     "export.col_income": ("Έσοδα", "Income"),
     "export.col_expense": ("Έξοδα", "Expenses"),
-    "export.col_wallet": ("Μέθοδος", "Account"),
+    "export.col_wallet": ("Λογαριασμός", "Account"),
     "export.col_comment": ("Σχόλια", "Comments"),
     "export.income_category": ("Έσοδα", "Income"),
     "export.repayment_category": ("Αποπληρωμή οφειλής", "Debt repayment"),

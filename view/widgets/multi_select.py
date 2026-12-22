@@ -49,7 +49,7 @@ class _MultiSelectDialog(_Dialog):
                       command=self._cancel).grid(row=0, column=0, padx=6)
         ctk.CTkButton(buttons, text=apply_txt, width=btn_width(apply_txt, min_w=100),
                       height=34, corner_radius=8, fg_color=theme.ACCENT,
-                      hover_color=theme.ACCENT_HOVER,
+                      hover_color=theme.ACCENT_HOVER, text_color=theme.ON_ACCENT,
                       command=self._apply).grid(row=0, column=1, padx=6)
         self.bind("<Return>", lambda _: self._apply())
 

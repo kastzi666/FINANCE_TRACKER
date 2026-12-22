@@ -16,7 +16,7 @@ STRINGS: dict[str, tuple[str, str]] = {
         "This change would make an account balance negative",
     ),
     "db.err_surplus_debt": (
-        "Η αλλαγή ξεπερνά το τρέχον χρέος Debt και θα δημιουργήσει πλεόνασμα στην αποταμίευση",
+        "Η αλλαγή ξεπερνά το τρέχον χρέος και θα δημιουργήσει πλεόνασμα στην αποταμίευση",
         "This change exceeds the current debt and would create a savings surplus",
     ),
     "db.err_pre_upgrade_backup": (
@@ -248,6 +248,14 @@ STRINGS: dict[str, tuple[str, str]] = {
         "Expense record no longer exists",
     ),
     "db.err_invalid_amount": ("Μη έγκυρο ποσό", "Invalid amount"),
+    "db.err_invalid_sort": (
+        "Μη έγκυρο πεδίο ταξινόμησης: {field}",
+        "Invalid sort field: {field}",
+    ),
+    "db.err_invalid_sort_dir": (
+        "Μη έγκυρη κατεύθυνση ταξινόμησης: {direction}",
+        "Invalid sort direction: {direction}",
+    ),
     "db.err_repayment_missing": (
         "Η αποπληρωμή δεν υπάρχει πια",
         "Repayment no longer exists",
@@ -389,7 +397,7 @@ STRINGS: dict[str, tuple[str, str]] = {
         "Recurring rule created",
     ),
     "rec.msg_updated": (
-        "Ο επαναλαμβανόμενος κανόνας ενηρώθηκε",
+        "Ο επαναλαμβανόμενος κανόνας ενημερώθηκε",
         "Recurring rule updated",
     ),
     "rec.msg_deleted": ("Ο κανόνας διαγράφηκε", "Rule deleted"),

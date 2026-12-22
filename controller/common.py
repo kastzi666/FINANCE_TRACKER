@@ -26,14 +26,15 @@ class Result:
     confirm: bool = False        # True = action rolled back pending user confirmation (see needs_confirmation)
     kind: str = ""               # confirmation category: "surplus" or "negative"
     info: Any = None             # non-blocking post-save metadata (e.g. budget overspend notice)
+    validation: bool = False     # True = user-input ValueError (shown inline in main forms, not a modal)
 
     @classmethod
     def success(cls, message: str = "", data: Any = None) -> "Result":
         return cls(True, message, data)
 
     @classmethod
-    def fail(cls, message: str) -> "Result":
-        return cls(False, message)
+    def fail(cls, message: str, *, validation: bool = False) -> "Result":
+        return cls(False, message, validation=validation)
 
     @classmethod
     def needs_confirmation(cls, message: str, kind: str = "surplus") -> "Result":
@@ -53,7 +54,7 @@ def safe(fn: Callable) -> Callable:
         try:
             return fn(*args, **kwargs)
         except ValueError as e:
-            return Result.fail(str(e))
+            return Result.fail(str(e), validation=True)
         except PermissionError as e:
             log.warning("%s: %s", fn.__qualname__, e)
             return Result.fail(t("common.err_file_permission"))

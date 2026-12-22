@@ -13,8 +13,8 @@ import customtkinter as ctk
 from services.i18n import t
 from view import theme
 from view.history_view import HistoryView
-from view.widgets import (DateEntry, EuroEntry, ManageSourcesDialog, WalletPicker,
-                          ask_confirm, call_with_confirmation, notify_result,
+from view.widgets import (DateEntry, EuroEntry, FormError, ManageSourcesDialog, WalletPicker,
+                          call_with_confirmation, handle_save_result, notify_result,
                           show_message, show_toast)
 from view.widgets.tooltip import Tooltip
 from view.widgets.utils import btn_width
@@ -31,6 +31,7 @@ class IncomeView(HistoryView):
         ("amount",     "common.amount",     150, "e", False, 150),
         ("money_type", "common.wallet",     160, "w", False, 160),
     ]
+    SORT_KEY_MAP = {"money_type": "wallet"}
 
     # ==================================================================
     #  Build
@@ -108,10 +109,14 @@ class IncomeView(HistoryView):
             card, self._money_types, selected=self._default_money)
         self.money_var = ctk.StringVar(value=self._default_money)
         self.money_picker.grid(row=4, column=0, columnspan=3, sticky="w",
-                               padx=16, pady=(4, 18))
+                               padx=16, pady=(4, 14))
         if not self._money_types:
             ctk.CTkLabel(self.money_picker, text=t("income.no_wallets_hint"),
                          text_color=theme.TEXT_MUTED).grid(row=0, column=0, sticky="w")
+
+        self.form_error = FormError(card)
+        self.form_error.grid(row=5, column=0, columnspan=3, sticky="ew", padx=16, pady=(0, 10))
+        self.form_error.clear()
 
         actions = ctk.CTkFrame(card, fg_color="transparent")
         actions.grid(row=0, column=2, sticky="e", padx=16, pady=(12, 4))
@@ -126,6 +131,7 @@ class IncomeView(HistoryView):
         self.save_btn = ctk.CTkButton(actions, text=t("common.save"), width=save_w, height=38,
                                       corner_radius=10, font=theme.font(14, "bold"),
                                       fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                                      text_color=theme.ON_ACCENT,
                                       command=self._save)
         self.save_btn.grid(row=0, column=0, padx=(0, 8))
         Tooltip(self.save_btn, t("common.save_shortcut"))
@@ -190,6 +196,8 @@ class IncomeView(HistoryView):
     #  Form actions
     # ==================================================================
     def _save(self) -> None:
+        if hasattr(self, "form_error"):
+            self.form_error.clear()
         self.date.commit()                                   # flush any unblurred date input
         was_edit = self._editing_id is not None
         date_text, source_id = self.date.get(), self._selected_source_id()
@@ -198,7 +206,7 @@ class IncomeView(HistoryView):
             date_text, source_id, amount_text, money_type, income_id=self._editing_id, **c))
         if res is None:                                      # user declined negative-balance confirmation
             return
-        if notify_result(self, res):
+        if handle_save_result(self, res, self.form_error):
             # New income: retain date, source, and wallet for rapid consecutive entry.
             self._reset_form(full=was_edit)
             if not was_edit:
@@ -220,6 +228,8 @@ class IncomeView(HistoryView):
 
     def _reset_form(self, full: bool = True) -> None:
         """Reset form state (`full=True` restores remembered defaults; `full=False` clears only the amount)."""
+        if hasattr(self, "form_error"):
+            self.form_error.clear()
         self._set_editing(None)
         self.amount.clear()
         if full:
@@ -238,6 +248,8 @@ class IncomeView(HistoryView):
     # ==================================================================
     def _start_edit(self, income_id: int) -> None:
         """Populate the form for editing `income_id` (triggered by Treeview `✎` button or `Enter`)."""
+        if hasattr(self, "form_error"):
+            self.form_error.clear()
         data = self.app.income.get(income_id)
         if data is None:
             show_message(self, t("history.entry_missing_msg"), t("common.warning"), "warning")
@@ -275,18 +287,15 @@ class IncomeView(HistoryView):
         self.amount.focus()
 
     def _delete(self, income_id: int) -> None:
-        """Prompt for confirmation and delete `income_id`, offering an Undo toast on success."""
-        if ask_confirm(self, t("income.delete_confirm"),
-                       title=t("income.delete_title"),
-                       confirm_text=t("common.delete")):
-            res = call_with_confirmation(
-                self, lambda **c: self.app.income.delete(income_id, **c))
-            if res is not None:
-                if notify_result(self, res):
-                    snapshot = res.data
-                    show_toast(self, t("history.entry_deleted_toast"), "success", 8000,
-                               t("common.undo"),
-                               lambda: notify_result(self, self.app.restore_deleted(snapshot)))
+        """Delete `income_id` immediately (still confirming negative balance) and offer an 8s Undo toast."""
+        res = call_with_confirmation(
+            self, lambda **c: self.app.income.delete(income_id, **c))
+        if res is not None:
+            if notify_result(self, res):
+                snapshot = res.data
+                show_toast(self, t("history.entry_deleted_toast"), "success", 8000,
+                           t("common.undo"),
+                           lambda: notify_result(self, self.app.restore_deleted(snapshot)))
 
     def _set_editing(self, income_id: Optional[int]) -> None:
         self._editing_id = income_id

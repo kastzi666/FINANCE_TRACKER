@@ -66,21 +66,24 @@ class TransferController:
     def _search_filter(self, *, text: str = "", from_wallet_id: Optional[str] = None,
                        to_wallet_id: Optional[str] = None, date_from_text: str = "",
                        date_to_text: str = "", amount_from_text: str = "",
-                       amount_to_text: str = "") -> TransferFilter:
+                       amount_to_text: str = "", order_by: Optional[str] = None,
+                       order_dir: str = "desc") -> TransferFilter:
         date_from, date_to = parse_date_range(date_from_text, date_to_text)
         amount_from, amount_to = parse_amount_range(amount_from_text, amount_to_text)
         return TransferFilter(text, from_wallet_id, to_wallet_id, date_from, date_to,
-                              amount_from, amount_to)
+                              amount_from, amount_to, order_by=order_by, order_dir=order_dir)
 
     @safe
     def search(self, *, text: str = "", from_wallet_id: Optional[str] = None,
                to_wallet_id: Optional[str] = None, date_from_text: str = "",
                date_to_text: str = "", amount_from_text: str = "",
-               amount_to_text: str = "", page: int = 1) -> Result:
+               amount_to_text: str = "", order_by: Optional[str] = None,
+               order_dir: str = "desc", page: int = 1) -> Result:
         f = self._search_filter(
             text=text, from_wallet_id=from_wallet_id, to_wallet_id=to_wallet_id,
             date_from_text=date_from_text, date_to_text=date_to_text,
-            amount_from_text=amount_from_text, amount_to_text=amount_to_text)
+            amount_from_text=amount_from_text, amount_to_text=amount_to_text,
+            order_by=order_by, order_dir=order_dir)
         rows, count, total, page, pages = fetch_page(
             lambda limit, offset: self.db.search_transfers(f, limit, offset), page, PAGE_SIZE)
         return Result.success(data={
@@ -91,6 +94,7 @@ class TransferController:
                      for r in rows],
             "page": page, "pages": pages, "count": count,
             "total_text": format_eur(from_cents(total)), "filtered": f.is_active(),
+            "has_comments": self.db.has_matching_transfer_comments(f),
         })
 
     @safe

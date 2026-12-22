@@ -89,7 +89,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "popups.new_sub_title": ("Νέα υποκατηγορία", "New subcategory"),
     "popups.category_prefix": ("Κατηγορία: {name}", "Category: {name}"),
     "popups.sub_name_label": ("Όνομα υποκατηγορίας", "Subcategory name"),
-    "popups.sub_name_placeholder": ("π.χ. ΜΠΥΡΑ", "e.g. Coffee"),
+    "popups.sub_name_placeholder": ("π.χ. Καφές", "e.g. Coffee"),
     "popups.fixed_price_label": (
         "Σταθερή τιμή μονάδας (προαιρετικό)",
         "Fixed unit price (optional)",

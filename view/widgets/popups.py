@@ -25,6 +25,17 @@ KIND_STYLES = {
 }
 
 
+def _kind_style(kind: str) -> tuple[str, str, str, str]:
+    """Return `(accent_color, glyph, solid_bg, on_solid_text)` for `kind` using active theme tokens."""
+    styles = {
+        "success": (theme.SUCCESS, "✓", theme.ACCENT, theme.ON_ACCENT),
+        "error":   (theme.DANGER, "✕", theme.DANGER_SOLID, theme.ON_DANGER),
+        "warning": (theme.WARNING, "!", theme.WARNING, theme.ON_WARNING),
+        "info":    (theme.ACCENT, "i", theme.ACCENT, theme.ON_ACCENT),
+    }
+    return styles.get(kind, styles["info"])
+
+
 class _Dialog(ctk.CTkToplevel):
     """Base modal dialog centered over its parent without flicker, with reliable focus & grab on Win/Linux."""
 
@@ -68,11 +79,11 @@ class _Dialog(ctk.CTkToplevel):
 
     def _header(self, kind: str, message: str) -> ctk.CTkFrame:
         """Render circular status badge + wrapped message body."""
-        color, glyph = KIND_STYLES[kind]
+        _accent, glyph, solid_bg, on_solid = _kind_style(kind)
         body = ctk.CTkFrame(self, fg_color="transparent")
         body.pack(padx=24, pady=(24, 12))
         ctk.CTkLabel(body, text=glyph, width=40, height=40, corner_radius=20,
-                     fg_color=color, text_color="#ffffff",
+                     fg_color=solid_bg, text_color=on_solid,
                      font=theme.font(20, "bold")).grid(row=0, column=0, padx=(0, 16), sticky="n")
         ctk.CTkLabel(body, text=message, wraplength=340, justify="left", anchor="w",
                      font=theme.font(14), text_color=theme.TEXT).grid(row=0, column=1, sticky="w")
@@ -86,9 +97,10 @@ class MessageDialog(_Dialog):
         super().__init__(parent, title if title is not None else t("common.info"))
         self._on_close = on_close
         self._header(kind, message)
-        color = KIND_STYLES[kind][0]
+        _accent, _glyph, solid_bg, on_solid = _kind_style(kind)
         btn = ctk.CTkButton(self, text="OK", width=btn_width("OK", min_w=110), height=34,
-                            corner_radius=8, fg_color=color, hover_color=color, command=self._cancel)
+                            corner_radius=8, fg_color=solid_bg, hover_color=solid_bg,
+                            text_color=on_solid, command=self._cancel)
         btn.pack(pady=(4, 20))
         self.bind("<Return>", lambda e: self._cancel())
 
@@ -111,10 +123,12 @@ class ConfirmDialog(_Dialog):
         ctk.CTkButton(row, text=cancel_txt, width=btn_width(cancel_txt, min_w=110), height=34,
                       corner_radius=8, fg_color=theme.CARD_ALT, hover_color=theme.HOVER,
                       text_color=theme.TEXT, command=self._cancel).grid(row=0, column=0, padx=6)
-        main = theme.DANGER if danger else theme.ACCENT
-        main_hover = theme.DANGER_HOVER if danger else theme.ACCENT_HOVER
+        main = theme.DANGER_SOLID if danger else theme.ACCENT
+        main_hover = theme.DANGER_SOLID_HOVER if danger else theme.ACCENT_HOVER
+        main_text = theme.ON_DANGER if danger else theme.ON_ACCENT
         ctk.CTkButton(row, text=confirm_text, width=btn_width(confirm_text, min_w=110), height=34,
                       corner_radius=8, fg_color=main, hover_color=main_hover,
+                      text_color=main_text,
                       command=self._confirm).grid(row=0, column=1, padx=6)
 
     def _confirm(self) -> None:
@@ -149,6 +163,7 @@ class InputDialog(_Dialog):
                       text_color=theme.TEXT, command=self._cancel).grid(row=0, column=0, padx=6)
         ctk.CTkButton(row, text=confirm_text, width=btn_width(confirm_text, min_w=110), height=34,
                       corner_radius=8, fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                      text_color=theme.ON_ACCENT,
                       command=self._confirm).grid(row=0, column=1, padx=6)
 
     def _present(self) -> None:
@@ -245,8 +260,9 @@ class RepayDebtDialog(_Dialog):
                       text_color=theme.TEXT, command=self._cancel).grid(row=0, column=0, padx=6)
         danger = kind == KIND_DEBT and not editing
         ctk.CTkButton(row, text=confirm_text, width=btn_width(confirm_text, min_w=130), height=34,
-                      corner_radius=8, fg_color=theme.DANGER if danger else theme.ACCENT,
-                      hover_color=theme.DANGER_HOVER if danger else theme.ACCENT_HOVER,
+                      corner_radius=8, fg_color=theme.DANGER_SOLID if danger else theme.ACCENT,
+                      hover_color=theme.DANGER_SOLID_HOVER if danger else theme.ACCENT_HOVER,
+                      text_color=theme.ON_DANGER if danger else theme.ON_ACCENT,
                       command=self._confirm).grid(row=0, column=1, padx=6)
 
     def _regrab(self) -> None:
@@ -347,6 +363,7 @@ class EditSubcategoryDialog(_Dialog):
                       text_color=theme.TEXT, command=self._cancel).grid(row=0, column=0, padx=6)
         ctk.CTkButton(row, text=save_txt, width=btn_width(save_txt, min_w=130), height=34,
                       corner_radius=8, fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                      text_color=theme.ON_ACCENT,
                       command=self._confirm).grid(row=0, column=1, padx=6)
 
     def _present(self) -> None:
@@ -430,6 +447,7 @@ class NewSubcategoryDialog(_Dialog):
                       text_color=theme.TEXT, command=self._cancel).grid(row=0, column=0, padx=6)
         ctk.CTkButton(row, text=add_txt, width=btn_width(add_txt, min_w=110), height=34,
                       corner_radius=8, fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                      text_color=theme.ON_ACCENT,
                       command=self._confirm).grid(row=0, column=1, padx=6)
 
     def _present(self) -> None:
@@ -463,6 +481,7 @@ class ShortcutHelpDialog(_Dialog):
         close_txt = t("common.close")
         ctk.CTkButton(self, text=close_txt, width=btn_width(close_txt, min_w=110), height=34, corner_radius=8,
                       fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                      text_color=theme.ON_ACCENT,
                       command=self._cancel).pack(pady=(4, 20))
         self.bind("<F1>", lambda e: self._cancel())
 
@@ -494,13 +513,17 @@ def ask_confirm(parent, message: str, title: Optional[str] = None,
 def show_toast(parent, message: str, kind: str = "success", duration_ms: int = 2800,
                action_text: Optional[str] = None,
                action_callback: Optional[Callable[[], None]] = None) -> None:
-    """Display a non-modal bottom-right toast banner inside the root window (window-manager independent)."""
+    """Display a non-modal bottom-right toast banner inside the root window (window-manager independent).
+
+    At most one toast is shown at a time: calling `show_toast` while an older toast is visible
+    destroys and replaces the older toast (so any pending Undo action on the replaced toast is lost).
+    """
     top = parent.winfo_toplevel()
     old = getattr(top, "_toast", None)
     if old is not None and old.winfo_exists():            # replace any existing active toast
         old.destroy()
 
-    color, glyph = KIND_STYLES[kind]
+    color, glyph, _solid_bg, _on_solid = _kind_style(kind)
     toast = ctk.CTkFrame(top, fg_color=theme.CARD_ALT, corner_radius=theme.RADIUS,
                          border_width=1, border_color=color)
     ctk.CTkLabel(toast, text=glyph, width=28, font=theme.font(16, "bold"),
@@ -510,7 +533,7 @@ def show_toast(parent, message: str, kind: str = "success", duration_ms: int = 2
     if action_text and action_callback:
         ctk.CTkButton(toast, text=action_text, width=btn_width(action_text, min_w=90),
                       height=30, corner_radius=8, fg_color=theme.ACCENT,
-                      hover_color=theme.ACCENT_HOVER,
+                      hover_color=theme.ACCENT_HOVER, text_color=theme.ON_ACCENT,
                       command=lambda: (action_callback(),
                                        toast.winfo_exists() and toast.destroy())
                       ).grid(row=0, column=2, padx=(0, 12), pady=8)
@@ -531,6 +554,28 @@ def notify_result(parent, result: Result, error_title: Optional[str] = None,
         show_message(parent, result.message,
                      error_title if error_title is not None else t("common.error"), "error")
     return result.ok
+
+
+def handle_save_result(parent, result: Result, error_label=None, *,
+                       error_title: Optional[str] = None,
+                       duration_ms: int = 2800) -> bool:
+    """Handle a main-form save `Result`: toast on success, inline `error_label` on validation failure,
+    and an error modal on non-validation (e.g. database or file-permission) failures.
+    """
+    if result.ok:
+        if error_label is not None:
+            error_label.clear()
+        if result.message:
+            show_toast(parent, result.message, "success", duration_ms)
+        return True
+    if getattr(result, "validation", False) and error_label is not None:
+        error_label.show(result.message)
+        return False
+    if error_label is not None:
+        error_label.clear()
+    show_message(parent, result.message,
+                 error_title if error_title is not None else t("common.error"), "error")
+    return False
 
 
 def ask_text(parent, prompt: str, title: Optional[str] = None, confirm_text: str = "OK",

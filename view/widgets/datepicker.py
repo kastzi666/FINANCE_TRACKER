@@ -100,6 +100,7 @@ class DatePickerPopup(ctk.CTkToplevel):
         footer.grid_columnconfigure((0, 1), weight=1)
         ctk.CTkButton(footer, text=t("datepicker.today"), height=32, corner_radius=8,
                       fg_color=theme.ACCENT, hover_color=theme.ACCENT_HOVER,
+                      text_color=theme.ON_ACCENT,
                       command=lambda: self._pick(date.today())).grid(row=0, column=0, padx=(0, 4), sticky="ew")
         ctk.CTkButton(footer, text=t("common.close"), height=32, corner_radius=8,
                       fg_color=theme.CARD_ALT, hover_color=theme.HOVER, text_color=theme.TEXT,
@@ -124,7 +125,7 @@ class DatePickerPopup(ctk.CTkToplevel):
                     text=str(day), state="normal",
                     fg_color=theme.ACCENT if is_sel else "transparent",
                     hover_color=theme.ACCENT_HOVER if is_sel else theme.HOVER,
-                    text_color="#ffffff" if is_sel else (theme.ACCENT_SOFT if c >= 5 else theme.TEXT),
+                    text_color=theme.ON_ACCENT if is_sel else (theme.ACCENT_SOFT if c >= 5 else theme.TEXT),
                     border_width=1 if (is_today and not is_sel) else 0,
                     border_color=theme.ACCENT,
                     command=lambda d=d: self._pick(d))
