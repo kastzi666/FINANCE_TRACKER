@@ -9,6 +9,7 @@ from services.locale import (
     model_msgs,
     nav,
     settings,
+    startup,
     stats_debt,
     transactions,
 )
@@ -23,6 +24,7 @@ MODULES = (
     stats_debt,
     model_msgs,
     dialogs,
+    startup,
 )
 
 

@@ -17,6 +17,7 @@ import logging
 import os
 import sqlite3
 import sys
+import tempfile
 import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -34,6 +35,7 @@ APP_NAME = "FinanceTracker"
 logger = logging.getLogger("financetracker.model.database")
 
 SEED_VERSION = 2          # schema user_version marker (2 = subcategory_budgets); no default taxonomy is seeded
+SQLITE_TIMEOUT = 15       # SQLite busy timeout in seconds (15000 ms) for all read/write connections
 BACKUP_KEEP = 3           # max pre-migration / pre-restore / pre-import backups retained per category
 AUTO_BACKUP_KEEP = 7      # daily automatic backups retained on shutdown (configurable via app_settings)
 MANUAL_BACKUP_KEEP = 10   # user-triggered manual backups retained
@@ -484,13 +486,14 @@ class Database:
 
     # ---------- Connection lifecycle ----------
     def open_connection(self) -> sqlite3.Connection:
-        """Open a configured SQLite connection with `Row` factory, foreign keys, and `fold()` UDF.
+        """Open a configured SQLite connection with `Row` factory, foreign keys, busy timeout, and `fold()` UDF.
 
         Callers are responsible for committing/rolling back and closing the returned connection
         (e.g. via `contextlib.closing`). Internal repository methods prefer `_conn()`.
         """
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.db_path, timeout=SQLITE_TIMEOUT)
         conn.row_factory = sqlite3.Row
+        conn.execute(f"PRAGMA busy_timeout = {SQLITE_TIMEOUT * 1000}")
         conn.execute("PRAGMA foreign_keys = ON")
         conn.create_function("fold", 1, fold_text, deterministic=True)   # accent-insensitive search UDF
         return conn
@@ -599,17 +602,34 @@ class Database:
 
     def _backup_database(self, label: str, keep: int = BACKUP_KEEP,
                          stamp_format: str = "%Y%m%d-%H%M%S") -> Path:
-        """Create a consistent snapshot via SQLite's online backup API in `<db_dir>/backups/`.
+        """Create a consistent snapshot via SQLite's online backup API in the active backup folder.
 
         Writes to a `.tmp` file first and atomically replaces the target so partial backups can never
-        exist on disk, then prunes older backups sharing the same `label` beyond `keep`.
+        exist on disk, then prunes older backups sharing the same `label` beyond `keep`. Falls back
+        to the default `<db_dir>/backups/` folder if a custom `backup_dir` is missing or unwritable.
         """
-        folder = self.db_path.parent / "backups"
-        folder.mkdir(exist_ok=True)
+        folder = self.backup_folder(fallback_if_unwritable=True)
+        default_folder = self.default_backup_folder()
+        try:
+            return self._write_backup_to_folder(folder, label, keep, stamp_format)
+        except OSError as exc:
+            if folder == default_folder:
+                raise
+            logger.warning(
+                "Custom backup folder %s failed (%s); falling back to default %s",
+                folder, exc, default_folder,
+            )
+            return self._write_backup_to_folder(default_folder, label, keep, stamp_format)
+
+    def _write_backup_to_folder(self, folder: Path, label: str, keep: int,
+                                stamp_format: str) -> Path:
+        """Write an atomic SQLite backup snapshot into `folder` and prune older snapshots."""
+        folder.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime(stamp_format)
         target = folder / f"{self.db_path.stem}.{label}-{stamp}.db"
         temp = target.with_name(target.name + ".tmp")
-        src, dst = sqlite3.connect(self.db_path), sqlite3.connect(temp)
+        src = sqlite3.connect(self.db_path, timeout=SQLITE_TIMEOUT)
+        dst = sqlite3.connect(temp, timeout=SQLITE_TIMEOUT)
         try:
             src.backup(dst)
         except BaseException:
@@ -687,12 +707,93 @@ class Database:
                              list(C.DEFAULT_SETTINGS.items()))
 
     # ---------- Backups (public API) ----------
-    def backup_folder(self) -> Path:
-        """Return the directory where database backup snapshots are stored."""
+    def default_backup_folder(self) -> Path:
+        """Return the default `<db_dir>/backups` directory."""
         return self.db_path.parent / "backups"
 
+    @staticmethod
+    def _is_writable_dir(folder: Path) -> bool:
+        """Verify `folder` is an existing directory by creating and deleting a temporary probe file."""
+        if not folder.is_dir():
+            return False
+        try:
+            with tempfile.NamedTemporaryFile(dir=folder, prefix=".ft_probe_", delete=True):
+                pass
+            return True
+        except OSError:
+            return False
+
+    def _configured_backup_dir(self) -> str:
+        """Read the persisted `backup_dir` setting safely (returns `''` if DB/table is not ready)."""
+        if not self.db_path.exists():
+            return ""
+        try:
+            with self._conn() as c:
+                row = c.execute(
+                    "SELECT value FROM app_settings WHERE key='backup_dir'"
+                ).fetchone()
+                return (row["value"] if row else "").strip()
+        except sqlite3.Error:
+            return ""
+
+    def backup_folder(self, *, fallback_if_unwritable: bool = False) -> Path:
+        """Return the active backup directory, falling back to `<db_dir>/backups` when invalid."""
+        default = self.default_backup_folder()
+        raw = self._configured_backup_dir()
+        if not raw:
+            return default
+        configured = Path(raw)
+        if not configured.is_absolute() or not configured.is_dir():
+            logger.warning(
+                "Configured backup_dir %r is missing or invalid; falling back to %s",
+                raw, default,
+            )
+            return default
+        if fallback_if_unwritable and not self._is_writable_dir(configured):
+            logger.warning(
+                "Configured backup_dir %r is not writable; falling back to %s",
+                raw, default,
+            )
+            return default
+        return configured
+
+    def has_user_data(self) -> bool:
+        """Return True if the database contains any user-created domain records."""
+        tables = (
+            "wallets",
+            "sources",
+            "categories",
+            "income",
+            "expenses",
+            "transfers",
+            "debt_repayments",
+        )
+        with self._conn() as c:
+            for table in tables:
+                if c.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() is not None:
+                    return True
+        return False
+
+    def latest_auto_backup_mtime(self) -> Optional[float]:
+        """Return the newest modification timestamp among `auto` backup files, or None if absent."""
+        folder = self.backup_folder()
+        if not folder.is_dir():
+            return None
+        prefix = f"{self.db_path.stem}.auto-"
+        newest: Optional[float] = None
+        for path in folder.glob(f"{prefix}*.db"):
+            if not path.is_file():
+                continue
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                continue
+            if newest is None or mtime > newest:
+                newest = mtime
+        return newest
+
     def create_auto_backup(self) -> Path:
-        """Create/overwrite today's automatic shutdown backup, retaining the configured day count."""
+        """Create/overwrite today's automatic backup, retaining the configured day count."""
         try:
             keep = int(self.get_settings()["backup_retention"])
         except (ValueError, KeyError):
@@ -708,7 +809,7 @@ class Database:
         return self._backup_database("pre-import", BACKUP_KEEP)
 
     def delete_backup(self, name: str) -> None:
-        """Deletes only a validated backup file inside this database's backups folder."""
+        """Deletes only a validated backup file inside the active backups folder."""
         if not name:
             raise ValueError(t("db.err_select_backup"))
         filename = Path(name).name
@@ -717,15 +818,15 @@ class Database:
         stem = self.db_path.stem
         if not filename.startswith(f"{stem}.") or not filename.endswith(".db"):
             raise ValueError(t("db.err_not_app_backup"))
-        path = self.db_path.parent / "backups" / filename
+        path = self.backup_folder() / filename
         if not path.is_file():
             raise ValueError(t("db.err_backup_not_found"))
         self._validate_backup(path)
         path.unlink()
 
     def list_backups(self) -> list[dict]:
-        """List all backups in `backups/` newest-first as `[{name, kind, modified, size}]`."""
-        folder = self.db_path.parent / "backups"
+        """List all backups in the active backup folder newest-first as `[{name, kind, modified, size}]`."""
+        folder = self.backup_folder()
         if not folder.is_dir():
             return []
         stem = self.db_path.stem
@@ -758,19 +859,21 @@ class Database:
         if BACKUP_REQUIRED_TABLES - tables:
             raise ValueError(t("db.err_missing_backup_tables"))
 
-    def restore_backup(self, name: str) -> Path:
-        """Restore from a backup filename inside `backups/`.
+    def restore_backup_file(self, path: Path | str) -> Path:
+        """Restore the database from any validated SQLite backup file on disk.
 
-        Validates the backup first, saves a `before-restore` snapshot of the current database,
-        copies the backup over `self.db_path`, and re-runs schema/seed migrations so backups from
-        older versions are upgraded seamlessly. Returns the `before-restore` safety backup path.
+        Validates `path` first, saves a `before-restore` snapshot of the current database,
+        copies the backup over `self.db_path`, and re-runs schema/seed initialization so older
+        backups (e.g. v1.0.2 lacking new settings keys) upgrade seamlessly. Returns the
+        `before-restore` safety backup path.
         """
-        source = self.db_path.parent / "backups" / Path(name).name      # strip directory traversal
+        source = Path(path)
         if not source.is_file():
             raise ValueError(t("db.err_backup_file_not_found"))
         self._validate_backup(source)
         safety = self._backup_database("before-restore")
-        src, dst = sqlite3.connect(source), sqlite3.connect(self.db_path)
+        src = sqlite3.connect(source, timeout=SQLITE_TIMEOUT)
+        dst = sqlite3.connect(self.db_path, timeout=SQLITE_TIMEOUT)
         try:
             src.backup(dst)
         finally:
@@ -779,6 +882,13 @@ class Database:
         self._init_schema()          # upgrade restored database if it came from an older schema
         self._initialize_seed_version()
         return safety
+
+    def restore_backup(self, name: str) -> Path:
+        """Restore from a backup filename inside the active backup folder."""
+        if not name or Path(name).name != name:
+            raise ValueError(t("db.err_backup_file_not_found"))
+        source = self.backup_folder() / name
+        return self.restore_backup_file(source)
 
     # ---------- Wallets, preferences & taxonomy lookups ----------
     def get_wallets(self, capability: Optional[str] = None) -> list[sqlite3.Row]:
@@ -1035,7 +1145,7 @@ class Database:
             c.execute("UPDATE sources SET name=? WHERE id=?", (name, source_id))
 
     def delete_source(self, source_id: int) -> None:
-        """Delete an income source only if no income records reference it."""
+        """Delete an income source only if no income records or recurring rules reference it."""
         with self._conn() as c:
             row = c.execute("SELECT name FROM sources WHERE id=?", (source_id,)).fetchone()
             if row is None:
@@ -1043,6 +1153,12 @@ class Database:
             n = c.execute("SELECT COUNT(*) FROM income WHERE source_id=?", (source_id,)).fetchone()[0]
             if n:
                 raise ValueError(tn("db.err_source_delete_in_use", n, name=row["name"]))
+            r_n = c.execute(
+                "SELECT COUNT(*) FROM recurring_transactions WHERE source_id=?",
+                (source_id,),
+            ).fetchone()[0]
+            if r_n:
+                raise ValueError(tn("db.err_source_delete_in_recurring", r_n, name=row["name"]))
             c.execute("DELETE FROM sources WHERE id=?", (source_id,))
 
     # --- Categories ---
@@ -1057,7 +1173,7 @@ class Database:
             c.execute("UPDATE categories SET name=? WHERE id=?", (name, category_id))
 
     def delete_category(self, category_id: int) -> None:
-        """Delete a category (plus its budgets and unused subcategories) only if no expenses reference it."""
+        """Delete a category (plus its budgets and unused subcategories) only if no expenses or recurring rules reference it."""
         with self._conn() as c:
             row = c.execute("SELECT name FROM categories WHERE id=?", (category_id,)).fetchone()
             if row is None:
@@ -1066,6 +1182,14 @@ class Database:
                           (category_id,)).fetchone()[0]
             if n:
                 raise ValueError(tn("db.err_category_delete_in_use", n, name=row["name"]))
+            r_n = c.execute(
+                "SELECT COUNT(*) FROM recurring_transactions "
+                "WHERE category_id=? OR subcategory_id IN "
+                "(SELECT id FROM subcategories WHERE category_id=?)",
+                (category_id, category_id),
+            ).fetchone()[0]
+            if r_n:
+                raise ValueError(tn("db.err_category_delete_in_recurring", r_n, name=row["name"]))
             c.execute("DELETE FROM category_budgets WHERE category_id=?", (category_id,))
             c.execute("DELETE FROM subcategory_budgets WHERE subcategory_id IN "
                       "(SELECT id FROM subcategories WHERE category_id=?)", (category_id,))
@@ -1153,6 +1277,7 @@ class Database:
                                     str(comment_hint or "").strip() or None, sub_id))
 
     def delete_subcategory(self, sub_id: int) -> None:
+        """Delete a subcategory (plus its budget) only if no expenses or recurring rules reference it."""
         with self._conn() as c:
             row = c.execute("SELECT name FROM subcategories WHERE id=?", (sub_id,)).fetchone()
             if row is None:
@@ -1161,6 +1286,12 @@ class Database:
                           (sub_id,)).fetchone()[0]
             if n:
                 raise ValueError(tn("db.err_subcategory_delete_in_use", n, name=row["name"]))
+            r_n = c.execute(
+                "SELECT COUNT(*) FROM recurring_transactions WHERE subcategory_id=?",
+                (sub_id,),
+            ).fetchone()[0]
+            if r_n:
+                raise ValueError(tn("db.err_subcategory_delete_in_recurring", r_n, name=row["name"]))
             c.execute("DELETE FROM subcategory_budgets WHERE subcategory_id=?", (sub_id,))
             c.execute("DELETE FROM subcategories WHERE id=?", (sub_id,))
 

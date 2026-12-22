@@ -157,6 +157,18 @@ STRINGS: dict[str, tuple[str, str]] = {
         "Δεν μπορείτε να διαγράψετε την πηγή «{name}» γιατί έχει {n} καταχωρημένα έσοδα",
         "Cannot delete source “{name}” because it has {n} recorded income entries",
     ),
+    "db.err_source_delete_in_recurring.one": (
+        "Δεν μπορείτε να διαγράψετε την πηγή «{name}» γιατί χρησιμοποιείται σε {n} επαναλαμβανόμενη συναλλαγή. "
+        "Επεξεργαστείτε ή διαγράψτε τον κανόνα στις Ρυθμίσεις → Επαναλαμβανόμενες συναλλαγές πρώτα.",
+        "Cannot delete source “{name}” because it is used by {n} recurring rule. "
+        "Edit or delete the rule in Settings → Recurring transactions first.",
+    ),
+    "db.err_source_delete_in_recurring.other": (
+        "Δεν μπορείτε να διαγράψετε την πηγή «{name}» γιατί χρησιμοποιείται σε {n} επαναλαμβανόμενες συναλλαγές. "
+        "Επεξεργαστείτε ή διαγράψτε τους κανόνες στις Ρυθμίσεις → Επαναλαμβανόμενες συναλλαγές πρώτα.",
+        "Cannot delete source “{name}” because it is used by {n} recurring rules. "
+        "Edit or delete the rules in Settings → Recurring transactions first.",
+    ),
     "db.err_category_missing": (
         "Η κατηγορία δεν υπάρχει πια",
         "Category no longer exists",
@@ -168,6 +180,18 @@ STRINGS: dict[str, tuple[str, str]] = {
     "db.err_category_delete_in_use.other": (
         "Δεν μπορείτε να διαγράψετε την κατηγορία «{name}» γιατί περιέχει {n} καταχωρημένα έξοδα",
         "Cannot delete category “{name}” because it contains {n} recorded expenses",
+    ),
+    "db.err_category_delete_in_recurring.one": (
+        "Δεν μπορείτε να διαγράψετε την κατηγορία «{name}» γιατί χρησιμοποιείται σε {n} επαναλαμβανόμενη συναλλαγή. "
+        "Επεξεργαστείτε ή διαγράψτε τον κανόνα στις Ρυθμίσεις → Επαναλαμβανόμενες συναλλαγές πρώτα.",
+        "Cannot delete category “{name}” because it is used by {n} recurring rule. "
+        "Edit or delete the rule in Settings → Recurring transactions first.",
+    ),
+    "db.err_category_delete_in_recurring.other": (
+        "Δεν μπορείτε να διαγράψετε την κατηγορία «{name}» γιατί χρησιμοποιείται σε {n} επαναλαμβανόμενες συναλλαγές. "
+        "Επεξεργαστείτε ή διαγράψτε τους κανόνες στις Ρυθμίσεις → Επαναλαμβανόμενες συναλλαγές πρώτα.",
+        "Cannot delete category “{name}” because it is used by {n} recurring rules. "
+        "Edit or delete the rules in Settings → Recurring transactions first.",
     ),
     "db.err_subcategory_missing": (
         "Η υποκατηγορία δεν υπάρχει πια",
@@ -184,6 +208,18 @@ STRINGS: dict[str, tuple[str, str]] = {
     "db.err_subcategory_delete_in_use.other": (
         "Δεν μπορείτε να διαγράψετε την υποκατηγορία «{name}» γιατί έχει {n} καταχωρημένα έξοδα",
         "Cannot delete subcategory “{name}” because it has {n} recorded expenses",
+    ),
+    "db.err_subcategory_delete_in_recurring.one": (
+        "Δεν μπορείτε να διαγράψετε την υποκατηγορία «{name}» γιατί χρησιμοποιείται σε {n} επαναλαμβανόμενη συναλλαγή. "
+        "Επεξεργαστείτε ή διαγράψτε τον κανόνα στις Ρυθμίσεις → Επαναλαμβανόμενες συναλλαγές πρώτα.",
+        "Cannot delete subcategory “{name}” because it is used by {n} recurring rule. "
+        "Edit or delete the rule in Settings → Recurring transactions first.",
+    ),
+    "db.err_subcategory_delete_in_recurring.other": (
+        "Δεν μπορείτε να διαγράψετε την υποκατηγορία «{name}» γιατί χρησιμοποιείται σε {n} επαναλαμβανόμενες συναλλαγές. "
+        "Επεξεργαστείτε ή διαγράψτε τους κανόνες στις Ρυθμίσεις → Επαναλαμβανόμενες συναλλαγές πρώτα.",
+        "Cannot delete subcategory “{name}” because it is used by {n} recurring rules. "
+        "Edit or delete the rules in Settings → Recurring transactions first.",
     ),
 
     # Database transactions, transfers, budgets, recurring, undo
@@ -317,6 +353,10 @@ STRINGS: dict[str, tuple[str, str]] = {
     "app.msg_auto_backup_created": (
         "Δημιουργήθηκε αυτόματο backup",
         "Automatic backup created",
+    ),
+    "app.msg_auto_backup_skipped": (
+        "Δεν χρειάστηκε νέο αυτόματο backup",
+        "Automatic backup skipped",
     ),
     "app.err_create_backup_failed": (
         "Αδυναμία δημιουργίας backup: {error}",

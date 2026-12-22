@@ -11,7 +11,7 @@ from controller.app_controller import AppController
 from controller.common import Result
 from controller.debt_controller import KIND_DEBT, KIND_SURPLUS
 from services import app_logging, currency, i18n
-from services.i18n import t
+from services.i18n import t, tn
 from view import icons, theme
 from view.base_view import BaseView
 from view.expense_view import ExpenseView
@@ -26,7 +26,7 @@ from view.widgets.error_dialog import open_error_dialog
 from view.shortcuts import build_registry, nav_combo
 from view.sidebar_state import SidebarState
 from view.widgets.history_tree import HistoryTree
-from view.widgets.popups import ShortcutHelpDialog, notify_result, show_shortcuts_help
+from view.widgets.popups import ShortcutHelpDialog, notify_result, show_shortcuts_help, show_toast
 from view.widgets.tooltip import Tooltip
 from view.widgets.utils import (apply_window_icon, find_open_dialog, get_scaling,
                                 install_safe_focus)
@@ -65,10 +65,11 @@ class MainWindow(ctk.CTk):
 
     _error_dialog_open = False    # True while an unexpected-error dialog is open (prevents dialog cascades)
 
-    def __init__(self, app: AppController):
+    def __init__(self, app: AppController, *, generated_recurring: int = 0):
         install_safe_focus()
         super().__init__()
         self.app = app
+        self._generated_recurring = max(0, int(generated_recurring or 0))
         self.title("Finance Tracker")
         self.configure(fg_color=theme.BG)
         apply_window_icon(self)                            # titlebar and taskbar application icon
@@ -100,6 +101,13 @@ class MainWindow(ctk.CTk):
         self._update_debt_badge()
         initial = self.app.settings.get_preferences()["initial_tab"]
         self.show_view(initial if initial in {key for key, _, _ in NAV_ITEMS} else "dashboard")
+        if self._generated_recurring > 0:
+            self.after(250, lambda n=self._generated_recurring: self._show_startup_recurring_toast(n))
+
+    def _show_startup_recurring_toast(self, count: int) -> None:
+        """Display a one-time info toast after startup when due recurring rules generated entries."""
+        if count > 0 and self.winfo_exists():
+            show_toast(self, tn("settings.rec_generated_toast", count), kind="info", duration_ms=4000)
 
     # ---------- Window geometry & layout ----------
     def _center_on_screen(self) -> None:

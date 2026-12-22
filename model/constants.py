@@ -14,6 +14,7 @@ DEFAULT_SETTINGS = {
     "initial_tab": "dashboard",
     "auto_backup": "true",
     "backup_retention": "7",
+    "backup_dir": "",
     "warn_negative_balance": "true",
     "sidebar_collapsed": "false",
     "last_expense_wallet": "",

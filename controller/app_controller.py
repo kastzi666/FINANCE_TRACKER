@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from datetime import date
 from pathlib import Path
 from typing import Optional
 
-from model.database import Database
+from model.database import AUTO_BACKUP_KEEP, BACKUP_KEEP, MANUAL_BACKUP_KEEP, Database
 from controller.common import ChangeNotifier, Result, safe
 from services.i18n import t
 from controller.income_controller import IncomeController
@@ -122,9 +123,45 @@ class AppController:
     # ------------------------------------------------------------------
     #  Database backups
     # ------------------------------------------------------------------
+    AUTO_BACKUP_MAX_AGE_SECONDS = 24 * 60 * 60
+
     def get_backup_folder(self) -> Path:
         """Return the active directory where database backups are stored."""
         return self.db.backup_folder()
+
+    def is_custom_backup_folder(self) -> bool:
+        """Return True if the user configured a non-empty custom `backup_dir`."""
+        return bool(self.settings.get_preferences().get("backup_dir", "").strip())
+
+    def get_backup_policy(self) -> dict[str, int]:
+        """Return retention counts for automatic, manual, and safety backups."""
+        try:
+            auto_keep = int(self.settings.get_preferences().get("backup_retention", AUTO_BACKUP_KEEP))
+        except (TypeError, ValueError):
+            auto_keep = AUTO_BACKUP_KEEP
+        return {
+            "auto_keep": auto_keep,
+            "manual_keep": MANUAL_BACKUP_KEEP,
+            "safety_keep": BACKUP_KEEP,
+        }
+
+    def auto_backup_on_start(self) -> Result:
+        """Run automatic backup at startup if enabled, user data exists, and last auto backup is >24 h old.
+
+        Never raises: startup backup failures are returned in `Result` so the app can still open.
+        """
+        try:
+            if self.settings.get_preferences()["auto_backup"] != "true":
+                return Result.success(t("app.msg_auto_backup_disabled"))
+            if not self.db.has_user_data():
+                return Result.success(t("app.msg_auto_backup_skipped"))
+            latest_mtime = self.db.latest_auto_backup_mtime()
+            if latest_mtime is not None and (time.time() - latest_mtime) < self.AUTO_BACKUP_MAX_AGE_SECONDS:
+                return Result.success(t("app.msg_auto_backup_skipped"))
+            path = self.db.create_auto_backup()
+        except (OSError, sqlite3.Error, ValueError) as e:
+            return Result.fail(t("app.err_auto_backup_failed", error=e))
+        return Result.success(t("app.msg_auto_backup_created"), path)
 
     def auto_backup_on_exit(self) -> Result:
         """Run automatic daily backup during window shutdown if enabled.
@@ -172,6 +209,17 @@ class AppController:
             raise ValueError(t("db.err_select_backup"))
         try:
             self.db.restore_backup(name)
+        except OSError as e:
+            raise ValueError(t("app.err_restore_backup_failed", error=e)) from None
+        return Result.success(t("app.msg_restore_backup_done"))
+
+    @safe
+    def restore_backup_from_path(self, path: str | Path) -> Result:
+        """Restore the database from any external SQLite backup file chosen by the user."""
+        if not path:
+            raise ValueError(t("db.err_select_backup"))
+        try:
+            self.db.restore_backup_file(path)
         except OSError as e:
             raise ValueError(t("app.err_restore_backup_failed", error=e)) from None
         return Result.success(t("app.msg_restore_backup_done"))

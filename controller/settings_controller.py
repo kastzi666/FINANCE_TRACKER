@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import tempfile
 
 from controller.common import ChangeNotifier, Result, safe, format_eur
 from model import constants as C
@@ -99,6 +100,30 @@ class SettingsController:
         self.db.set_settings(normalized)
         self.notifier.notify()
         return Result.success(t("settings.msg_preferences_saved"))
+
+    @safe
+    def set_backup_dir(self, path_or_empty: str | Path) -> Result:
+        """Validate and persist `backup_dir` (empty string resets to the default `<data_dir>/backups`).
+
+        Writes only `backup_dir` so it never interferes with `save_preferences`.
+        """
+        raw = "" if path_or_empty is None else str(path_or_empty).strip()
+        if not raw:
+            self.db.set_settings({"backup_dir": ""})
+            self.notifier.notify()
+            return Result.success(t("settings.msg_backup_dir_reset"), "")
+        target = Path(raw)
+        if not target.is_absolute() or not target.is_dir():
+            raise ValueError(t("settings.err_backup_dir_invalid"))
+        try:
+            with tempfile.NamedTemporaryFile(dir=target, prefix=".ft_write_test_", delete=True):
+                pass
+        except OSError:
+            raise ValueError(t("settings.err_backup_dir_unwritable")) from None
+        resolved = str(target)
+        self.db.set_settings({"backup_dir": resolved})
+        self.notifier.notify()
+        return Result.success(t("settings.msg_backup_dir_saved"), resolved)
 
     @safe
     def save_wallet(self, wallet_id: str | None, name: str, values: dict) -> Result:

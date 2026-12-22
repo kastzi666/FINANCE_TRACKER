@@ -109,19 +109,31 @@ STRINGS: dict[str, tuple[str, str]] = {
     # view/widgets/backup_dialog.py
     "backup.title": ("Αντίγραφα ασφαλείας", "Backups"),
     "backup.subtitle": (
-        "Αυτόματο αντίγραφο δημιουργείται κάθε φορά που κλείνεις την εφαρμογή "
-        "(διατηρούνται τα τελευταία {keep} αντίγραφα).",
-        "An automatic backup is created every time you close the application "
-        "(keeping the last {keep} backups).",
+        "Αυτόματα αντίγραφα δημιουργούνται στην εκκίνηση (αν το τελευταίο είναι παλαιότερο από 24 ώρες) "
+        "και κατά την έξοδο (διατηρούνται τα τελευταία {keep}). Τα χειροκίνητα διατηρούν τα τελευταία "
+        "{manual_keep} και τα στιγμιότυπα ασφαλείας τα τελευταία {safety_keep} ανά είδος.",
+        "Automatic backups are created at startup (if the last one is older than 24 h) and on exit "
+        "(keeping the last {keep}). Manual backups keep the last {manual_keep}, and safety snapshots "
+        "keep the last {safety_keep} per kind.",
     ),
     "backup.folder_line": ("Φάκελος: {folder}", "Folder: {folder}"),
+    "backup.folder_move_note": (
+        "Η αλλαγή φακέλου δεν μετακινεί τα υπάρχοντα αντίγραφα.",
+        "Changing the folder does not move existing backups.",
+    ),
     "backup.create_now": (
         "Δημιουργία αντιγράφου τώρα",
         "Create backup now",
     ),
     "backup.restore_selected": ("Επαναφορά επιλεγμένου", "Restore selected"),
+    "backup.restore_from_file": ("Επαναφορά από αρχείο…", "Restore from file…"),
+    "backup.restore_file_title": ("Επιλογή αρχείου backup", "Choose backup file"),
+    "backup.filetype_db": ("Βάσεις δεδομένων SQLite", "SQLite databases"),
     "backup.delete_selected": ("Διαγραφή επιλεγμένου", "Delete selected"),
     "backup.open_folder": ("Άνοιγμα φακέλου", "Open folder"),
+    "backup.change_folder": ("Αλλαγή φακέλου…", "Change folder…"),
+    "backup.use_default_folder": ("Προεπιλεγμένος φάκελος", "Use default folder"),
+    "backup.choose_folder_title": ("Επιλογή φακέλου αντιγράφων", "Choose backup folder"),
     "backup.empty": ("Δεν υπάρχουν αντίγραφα ακόμα.", "No backups yet."),
     "backup.select_first_msg": (
         "Επίλεξε πρώτα ένα αντίγραφο από τη λίστα.",

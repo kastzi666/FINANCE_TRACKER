@@ -35,8 +35,8 @@ STRINGS: dict[str, tuple[str, str]] = {
     "settings.theme": ("Θέμα", "Theme"),
     "settings.initial_tab": ("Αρχική καρτέλα", "Initial tab"),
     "settings.backup_retention": (
-        "Αριθμός αντιγράφων που διατηρούνται (1–365)",
-        "Number of backups to keep (1–365)",
+        "Αυτόματα αντίγραφα που διατηρούνται (1–365)",
+        "Automatic backups to keep (1–365)",
     ),
     "settings.auto_backup": (
         "Αυτόματα αντίγραφα κατά την έξοδο",
@@ -197,4 +197,20 @@ STRINGS: dict[str, tuple[str, str]] = {
     ),
     "settings.msg_icon_saved": ("Το εικονίδιο αποθηκεύτηκε", "Icon saved"),
     "settings.msg_icon_removed": ("Το εικονίδιο αφαιρέθηκε", "Icon removed"),
+    "settings.err_backup_dir_invalid": (
+        "Επίλεξε έναν υπάρχοντα απόλυτο φάκελο.",
+        "Choose an existing absolute folder path.",
+    ),
+    "settings.err_backup_dir_unwritable": (
+        "Ο επιλεγμένος φάκελος δεν έχει δικαίωμα εγγραφής.",
+        "The selected folder is not writable.",
+    ),
+    "settings.msg_backup_dir_saved": (
+        "Ο φάκελος αντιγράφων ενημερώθηκε",
+        "Backup folder updated",
+    ),
+    "settings.msg_backup_dir_reset": (
+        "Επαναφέρθηκε ο προεπιλεγμένος φάκελος αντιγράφων",
+        "Default backup folder restored",
+    ),
 }
