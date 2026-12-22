@@ -85,6 +85,7 @@ MIGRATED_MODULES = (
     "view/widgets/pager.py",
     "view/widgets/popups.py",
     "view/widgets/recurring_dialog.py",
+    "view/widgets/taxonomy_dialog.py",
     "view/widgets/tooltip.py",
     "view/widgets/utils.py",
     "view/widgets/wallet_picker.py",
@@ -663,6 +664,10 @@ class BilingualLayoutOverlapTests(unittest.TestCase):
                         RepayDebtDialog,
                     )
                     from view.widgets.recurring_dialog import RecurringDialog
+                    from view.widgets.taxonomy_dialog import (
+                        ManageCategoriesDialog,
+                        ManageSourcesDialog,
+                    )
 
                     dialogs_to_check = [
                         ("F1", lambda: ShortcutHelpDialog(win, win._shortcuts.help_rows())),
@@ -670,6 +675,8 @@ class BilingualLayoutOverlapTests(unittest.TestCase):
                         ("Error", lambda: ErrorDialog(win, "Sample stack detail", lambda: True)),
                         ("DatePicker", lambda: DatePickerPopup(win, date.today(), lambda _d: None)),
                         ("NewSub", lambda: NewSubcategoryDialog(win, "Household")),
+                        ("ManageCategories", lambda: ManageCategoriesDialog(win, app)),
+                        ("ManageSources", lambda: ManageSourcesDialog(win, app)),
                         (
                             "EditSub",
                             lambda: EditSubcategoryDialog(

@@ -247,25 +247,33 @@ class SettingsView(BaseView):
                      text_color=theme.TEXT_MUTED).grid(row=2, column=0, sticky="w",
                                                         padx=(0, 12), pady=5)
         self._preset_labels = C.wallet_preset_labels()
+        self._preset_descriptions = C.wallet_preset_descriptions()
         self._preset_codes_by_label = {
             label: code for code, label in self._preset_labels.items()
         }
-        preset_vals = list(self._preset_labels.values())
+        base_preset_vals = [self._preset_labels[c] for c in C.WALLET_BASE_PRESETS]
         self.wallet_preset = ctk.CTkOptionMenu(
-            self.wallet_editor, values=preset_vals,
-            width=menu_width(preset_vals, min_w=240),
+            self.wallet_editor, values=base_preset_vals,
+            width=menu_width(list(self._preset_labels.values()), min_w=240),
             command=self._apply_wallet_preset)
         self.wallet_preset.grid(row=2, column=1, sticky="ew", padx=(8, 0), pady=5)
+        self.wallet_preset_desc = ctk.CTkLabel(
+            self.wallet_editor,
+            text=self._preset_descriptions[C.WALLET_PRESET_STANDARD],
+            anchor="w", justify="left", wraplength=340,
+            font=theme.font(12), text_color=theme.TEXT_MUTED,
+        )
+        self.wallet_preset_desc.grid(row=3, column=1, sticky="ew", padx=(8, 0), pady=(0, 4))
         adv_txt = t("settings.advanced_collapsed")
         self.advanced_toggle = ctk.CTkButton(
             self.wallet_editor, text=adv_txt,
-            width=btn_width(adv_txt, min_w=210), height=32,
+            width=btn_width(adv_txt, min_w=240), height=32,
             fg_color=theme.CARD_ALT, hover_color=theme.HOVER, text_color=theme.TEXT,
             command=self._toggle_wallet_advanced)
-        self.advanced_toggle.grid(row=3, column=0, columnspan=2, sticky="w", pady=(4, 2))
+        self.advanced_toggle.grid(row=4, column=0, columnspan=2, sticky="w", pady=(4, 2))
         self.advanced_frame = ctk.CTkFrame(self.wallet_editor, fg_color=theme.CARD_ALT,
                                            corner_radius=8)
-        self.advanced_frame.grid(row=4, column=0, columnspan=2, sticky="ew", pady=4)
+        self.advanced_frame.grid(row=5, column=0, columnspan=2, sticky="ew", pady=4)
         self.advanced_frame.grid_columnconfigure(0, weight=1)
         self.checks: dict[str, ctk.CTkCheckBox] = {}
         options = (
@@ -279,15 +287,15 @@ class SettingsView(BaseView):
         )
         for index, (key, label) in enumerate(options):
             checkbox = ctk.CTkCheckBox(
-                self.advanced_frame, text=label, command=self._wallet_changed)
+                self.advanced_frame, text=label, command=self._on_wallet_flag_toggled)
             checkbox.grid(row=index, column=0, sticky="w", padx=12, pady=3)
             self.checks[key] = checkbox
         self.advanced_frame.grid_remove()
         ctk.CTkLabel(self.wallet_editor, text=t("settings.opening_balance"), anchor="w",
-                     text_color=theme.TEXT_MUTED).grid(row=5, column=0, sticky="w",
+                     text_color=theme.TEXT_MUTED).grid(row=6, column=0, sticky="w",
                                                         padx=(0, 10), pady=5)
         opening_row = ctk.CTkFrame(self.wallet_editor, fg_color="transparent")
-        opening_row.grid(row=5, column=1, sticky="w", padx=(6, 0), pady=5)
+        opening_row.grid(row=6, column=1, sticky="w", padx=(6, 0), pady=5)
         self.opening_balance = EuroEntry(opening_row, width=102, allow_negative=True)
         self.opening_balance.grid(row=0, column=0, sticky="w")
         self.opening_balance.entry.bind("<KeyRelease>", lambda _: self._wallet_changed())
@@ -298,7 +306,7 @@ class SettingsView(BaseView):
             command=self._correct_balance)
         self.correct_balance_btn.grid(row=0, column=1, sticky="w", padx=(8, 0))
         controls = ctk.CTkFrame(self.wallet_editor, fg_color="transparent")
-        controls.grid(row=6, column=0, columnspan=2, sticky="w", pady=5)
+        controls.grid(row=7, column=0, columnspan=2, sticky="w", pady=5)
         choose_txt = t("settings.choose_icon_btn")
         self.choose_icon_btn = ctk.CTkButton(
             controls, text=choose_txt, width=btn_width(choose_txt, min_w=130), height=32,
@@ -312,7 +320,7 @@ class SettingsView(BaseView):
             command=self._remove_wallet_icon)
         self.remove_icon_btn.pack(side="left")
         actions = ctk.CTkFrame(self.wallet_editor, fg_color="transparent")
-        actions.grid(row=7, column=0, columnspan=2, sticky="w", pady=(6, 4))
+        actions.grid(row=8, column=0, columnspan=2, sticky="w", pady=(6, 4))
         new_txt = t("common.new")
         ctk.CTkButton(
             actions, text=new_txt, width=btn_width(new_txt, min_w=80),
@@ -335,13 +343,16 @@ class SettingsView(BaseView):
             text=t("settings.wallets_history_note"),
             anchor="w", justify="left", wraplength=420, text_color=theme.TEXT_MUTED
         )
-        note_lbl.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(0, 2))
+        note_lbl.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(0, 2))
         self.wallet_editor.bind(
             "<Configure>",
-            lambda e, lbl=note_lbl: lbl.configure(wraplength=max(240, e.width - 12)),
+            lambda e, lbl=note_lbl, desc=self.wallet_preset_desc: (
+                lbl.configure(wraplength=max(240, e.width - 12)),
+                desc.configure(wraplength=max(180, e.width - 160)),
+            ),
             add="+",
         )
-        self.wallet_dirty = self._dirty_label(self.wallet_editor, 9, 0)
+        self.wallet_dirty = self._dirty_label(self.wallet_editor, 10, 0)
         self.wallet_name.bind("<KeyRelease>", lambda _: self._wallet_changed())
         self._wallet_images: list = []
         self._wallet_buttons: dict[str, ctk.CTkFrame] = {}
@@ -357,16 +368,40 @@ class SettingsView(BaseView):
             self.advanced_frame.grid()
             self.advanced_toggle.configure(text=t("settings.advanced_expanded"))
 
+    def _set_wallet_preset_ui(self, preset_code: str) -> None:
+        """Update the account-type dropdown items, active selection, and description.
+
+        `Custom` is included in the dropdown only when `preset_code` is `custom` so
+        new/standard accounts see the three clean types while legacy custom flag
+        combinations remain intact during editing.
+        """
+        codes = list(C.WALLET_BASE_PRESETS)
+        if preset_code == C.WALLET_PRESET_CUSTOM:
+            codes.append(C.WALLET_PRESET_CUSTOM)
+        self.wallet_preset.configure(values=[self._preset_labels[c] for c in codes])
+        self.wallet_preset.set(self._preset_labels.get(preset_code, preset_code))
+        self.wallet_preset_desc.configure(
+            text=self._preset_descriptions.get(preset_code, ""))
+
+    def _on_wallet_flag_toggled(self) -> None:
+        """Recompute the account type from individual flags whenever a flag checkbox changes."""
+        preset_code = self.app.settings.detect_wallet_preset(self._wallet_values())
+        self._set_wallet_preset_ui(preset_code)
+        self._wallet_changed()
+
     def _apply_wallet_preset(self, name_or_code: str) -> None:
+        """Apply the selected account type's capability flags and refresh the description."""
         code = self._preset_codes_by_label.get(name_or_code, name_or_code)
         flags = C.WALLET_PRESETS.get(code)
         if flags is None:
+            self._set_wallet_preset_ui(code)
             self._wallet_changed()
             return
         for key, value in zip(PRESET_FLAGS, flags[:6]):
             (self.checks[key].select if value else self.checks[key].deselect)()
         (self.checks["debt_source"].select if flags[6] == C.ROLE_DEBT_SOURCE
          else self.checks["debt_source"].deselect)()
+        self._set_wallet_preset_ui(code)
         self._wallet_changed()
 
     def _wallet_values(self) -> dict:
@@ -460,7 +495,7 @@ class SettingsView(BaseView):
          else self.checks["debt_source"].deselect)()
         self.opening_balance.set(wallet["opening_balance_cents"] / 100)
         preset_code = self.app.settings.get_wallet_preset(wallet)
-        self.wallet_preset.set(self._preset_labels.get(preset_code, preset_code))
+        self._set_wallet_preset_ui(preset_code)
         self.advanced_frame.grid_remove()
         self.advanced_toggle.configure(text=t("settings.advanced_collapsed"))
         self.correct_balance_btn.configure(
@@ -477,15 +512,12 @@ class SettingsView(BaseView):
         self.wallet_editor_title.configure(text=t("settings.new_wallet_title"))
         self.wallet_name.delete(0, "end")
         self.opening_balance.set(0)
-        defaults = {
-            "can_receive_income": True, "can_pay_expenses": True,
-            "can_repay_debt": False, "tracks_balance": True,
-            "expense_reduces_balance": True, "included_in_net": True,
-            "debt_source": False,
-        }
-        for key, widget in self.checks.items():
-            (widget.select if defaults[key] else widget.deselect)()
-        self.wallet_preset.set(self._preset_labels[C.WALLET_PRESET_STANDARD])
+        standard_flags = C.WALLET_PRESETS[C.WALLET_PRESET_STANDARD]
+        for key, value in zip(PRESET_FLAGS, standard_flags[:6]):
+            (self.checks[key].select if value else self.checks[key].deselect)()
+        (self.checks["debt_source"].select if standard_flags[6] == C.ROLE_DEBT_SOURCE
+         else self.checks["debt_source"].deselect)()
+        self._set_wallet_preset_ui(C.WALLET_PRESET_STANDARD)
         self.advanced_frame.grid_remove()
         self.advanced_toggle.configure(text=t("settings.advanced_collapsed"))
         self.correct_balance_btn.configure(state="disabled")

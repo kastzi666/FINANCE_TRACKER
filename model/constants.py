@@ -41,6 +41,14 @@ WALLET_PRESET_TRACKING = "tracking_only"
 WALLET_PRESET_DEBT = "debt_source"
 WALLET_PRESET_CUSTOM = "custom"
 
+# Ordered 3 selectable account types shown in the wallet editor dropdown;
+# `custom` is appended dynamically only when a wallet has a non-preset flag mix.
+WALLET_BASE_PRESETS = (
+    WALLET_PRESET_STANDARD,
+    WALLET_PRESET_TRACKING,
+    WALLET_PRESET_DEBT,
+)
+
 # Tuple layout: (can_receive_income, can_pay_expenses, can_repay_debt,
 #                tracks_balance, expense_reduces_balance, included_in_net, role)
 WALLET_PRESETS = {
@@ -54,6 +62,13 @@ WALLET_PRESET_LABEL_KEYS = {
     WALLET_PRESET_TRACKING: "preset.tracking_only",
     WALLET_PRESET_DEBT: "preset.debt_source",
     WALLET_PRESET_CUSTOM: "preset.custom",
+}
+
+WALLET_PRESET_DESC_KEYS = {
+    WALLET_PRESET_STANDARD: "preset.desc.standard",
+    WALLET_PRESET_TRACKING: "preset.desc.tracking_only",
+    WALLET_PRESET_DEBT: "preset.desc.debt_source",
+    WALLET_PRESET_CUSTOM: "preset.desc.custom",
 }
 
 
@@ -73,6 +88,12 @@ def wallet_preset_labels() -> dict[str, str]:
     """Return wallet preset code -> localized display label mapping."""
     from services.i18n import t
     return {k: t(v) for k, v in WALLET_PRESET_LABEL_KEYS.items()}
+
+
+def wallet_preset_descriptions() -> dict[str, str]:
+    """Return wallet preset code -> localized one-line description mapping."""
+    from services.i18n import t
+    return {k: t(v) for k, v in WALLET_PRESET_DESC_KEYS.items()}
 
 SUBCATEGORY_PROPERTY_FIXED_PRICE = "fixed_price_cents"
 SUBCATEGORY_PROPERTY_ADDITIONAL_WALLET = "additional_wallet_id"

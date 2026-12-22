@@ -106,6 +106,52 @@ STRINGS: dict[str, tuple[str, str]] = {
     ),
     "popups.confirm_title_negative": ("Αρνητικό υπόλοιπο", "Negative balance"),
 
+    # view/widgets/taxonomy_dialog.py
+    "taxonomy.manage_btn": ("Διαχείριση…", "Manage…"),
+    "taxonomy.categories_title": (
+        "Διαχείριση κατηγοριών",
+        "Manage categories",
+    ),
+    "taxonomy.categories_subtitle": (
+        "Πρόσθεσε, μετονόμασε ή διάγραψε κατηγορίες και υποκατηγορίες εξόδων.",
+        "Add, rename, or delete expense categories and subcategories.",
+    ),
+    "taxonomy.categories_heading": ("Κατηγορίες", "Categories"),
+    "taxonomy.subcategories_heading": ("Υποκατηγορίες", "Subcategories"),
+    "taxonomy.subcategories_for": (
+        "Υποκατηγορίες · {name}",
+        "Subcategories · {name}",
+    ),
+    "taxonomy.no_categories": (
+        "Δεν υπάρχουν κατηγορίες ακόμα.",
+        "No categories yet.",
+    ),
+    "taxonomy.no_subcategories": (
+        "Δεν υπάρχουν υποκατηγορίες.",
+        "No subcategories yet.",
+    ),
+    "taxonomy.select_category_hint": (
+        "Επίλεξε μια κατηγορία.",
+        "Select a category.",
+    ),
+    "taxonomy.sources_title": (
+        "Διαχείριση πηγών εσόδων",
+        "Manage income sources",
+    ),
+    "taxonomy.sources_subtitle": (
+        "Πρόσθεσε, μετονόμασε ή διάγραψε πηγές εσόδων.",
+        "Add, rename, or delete income sources.",
+    ),
+    "taxonomy.no_sources": (
+        "Δεν υπάρχουν πηγές εσόδων ακόμα.",
+        "No income sources yet.",
+    ),
+    "taxonomy.select_source_msg": (
+        "Επίλεξε πρώτα μια πηγή.",
+        "Select a source first.",
+    ),
+    "taxonomy.rename": ("Μετονομασία", "Rename"),
+
     # view/widgets/backup_dialog.py
     "backup.title": ("Αντίγραφα ασφαλείας", "Backups"),
     "backup.subtitle": (

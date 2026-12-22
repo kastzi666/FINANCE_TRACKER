@@ -67,7 +67,7 @@ class SettingsViewTests(unittest.TestCase):
         self.view._toggle_wallet_advanced()
         self.assertEqual(self.view.advanced_frame.winfo_manager(), "grid")
 
-        self.view._apply_wallet_preset("Πηγή οφειλής")
+        self.view._apply_wallet_preset("Πίστωση / πηγή οφειλής")
         self.assertEqual(self.view.checks["can_receive_income"].get(), 0)
         self.assertEqual(self.view.checks["can_pay_expenses"].get(), 1)
         self.assertEqual(self.view.checks["debt_source"].get(), 1)

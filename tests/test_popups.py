@@ -119,14 +119,14 @@ class TestEditSubcategoryDialog(DialogTestCase):
 
 
 class TestExpenseViewEditSubcategory(DialogTestCase):
-    """End-to-end tests for ExpenseView._edit_subcategory -> ask_edit_subcategory -> EditSubcategoryDialog."""
+    """End-to-end tests for ManageCategoriesDialog._edit_subcategory -> ask_edit_subcategory -> EditSubcategoryDialog."""
 
     def test_edit_subcategory_opens_dialog_and_saves_name_price_and_properties(self):
         import tempfile
         from unittest.mock import patch
         from controller.app_controller import AppController
-        from view.expense_view import ExpenseView
         from view.widgets import popups as popups_mod
+        from view.widgets.taxonomy_dialog import ManageCategoriesDialog
 
         with tempfile.TemporaryDirectory(prefix="finance_edit_sub_") as folder:
             app = AppController(Path(folder) / "edit_sub.db")
@@ -138,8 +138,12 @@ class TestExpenseViewEditSubcategory(DialogTestCase):
                 sub_id, group_name="Audio", comment_hint="Monthly plan"
             )
 
-            view = ExpenseView(self.root, app)
-            self.addCleanup(lambda: view.winfo_exists() and view.destroy())
+            mgr = ManageCategoriesDialog(
+                self.root, app,
+                initial_category_id=cat_id,
+                initial_subcategory_id=sub_id,
+            )
+            self.addCleanup(lambda: mgr.winfo_exists() and mgr.destroy())
 
             # 1. Rename + change fixed price only (no property change -> choice has no "properties" key)
             def confirm_name_and_price(dlg_self):
@@ -153,7 +157,7 @@ class TestExpenseViewEditSubcategory(DialogTestCase):
 
             with patch.object(popups_mod.EditSubcategoryDialog, "present", lambda s: None), \
                  patch.object(popups_mod.EditSubcategoryDialog, "wait_window", confirm_name_and_price):
-                view._edit_subcategory()
+                mgr._edit_subcategory()
 
             sub = dict(app.db.get_subcategories(cat_id)[0])
             self.assertEqual(sub["name"], "SPOTIFY DUO")
@@ -171,7 +175,7 @@ class TestExpenseViewEditSubcategory(DialogTestCase):
 
             with patch.object(popups_mod.EditSubcategoryDialog, "present", lambda s: None), \
                  patch.object(popups_mod.EditSubcategoryDialog, "wait_window", confirm_properties):
-                view._edit_subcategory()
+                mgr._edit_subcategory()
 
             sub = dict(app.db.get_subcategories(cat_id)[0])
             self.assertEqual(sub["additional_wallet_id"], w_extra)

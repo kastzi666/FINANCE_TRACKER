@@ -19,9 +19,9 @@ from controller.common import parse_amount
 from services.i18n import t
 from view import theme
 from view.history_view import HistoryView
-from view.widgets import (DateEntry, EuroEntry, IconButton, WalletPicker, ask_confirm,
-                          ask_edit_subcategory, ask_new_subcategory, ask_text,
-                          call_with_confirmation, notify_result, show_message, show_toast)
+from view.widgets import (DateEntry, EuroEntry, ManageCategoriesDialog, WalletPicker,
+                          ask_confirm, call_with_confirmation, notify_result,
+                          show_message, show_toast)
 from view.widgets.tooltip import Tooltip
 from view.widgets.utils import btn_width
 
@@ -96,7 +96,7 @@ class ExpenseView(HistoryView):
             lbl.grid(row=row, column=col, columnspan=span, sticky="w", padx=16)
             return lbl
 
-        # --- Row 1: Date | Category (+ / edit / delete) | Subcategory (+ / edit / delete) ---
+        # --- Row 1: Date | Category | Subcategory + Manage… ---
         caption(t("common.date"), 0, 1)
         caption(t("common.category"), 1, 1)
         caption(t("common.subcategory"), 2, 1)
@@ -104,25 +104,29 @@ class ExpenseView(HistoryView):
         self.date = DateEntry(card)
         self.date.grid(row=2, column=0, sticky="w", padx=16, pady=(2, 12))
 
-        cat_frame = ctk.CTkFrame(card, fg_color="transparent")
-        cat_frame.grid(row=2, column=1, sticky="ew", padx=12, pady=(2, 12))
-        cat_frame.grid_columnconfigure(0, weight=1)
-        self.cat_box = ctk.CTkComboBox(cat_frame, values=[], width=130, height=36, corner_radius=8,
-                                       state="readonly", command=self._on_category)
+        self.cat_frame = ctk.CTkFrame(card, fg_color="transparent")
+        self.cat_frame.grid(row=2, column=1, sticky="ew", padx=12, pady=(2, 12))
+        self.cat_frame.grid_columnconfigure(0, weight=1)
+        self.cat_box = ctk.CTkComboBox(self.cat_frame, values=[], width=130, height=36,
+                                       corner_radius=8, state="readonly",
+                                       command=self._on_category)
         self.cat_box.grid(row=0, column=0, sticky="ew")
-        self._plus_button(cat_frame, self._add_category).grid(row=0, column=1, padx=(6, 0))
-        IconButton(cat_frame, "✎", self._rename_category).grid(row=0, column=2, padx=(6, 0))
-        IconButton(cat_frame, "✕", self._delete_category, danger=True).grid(row=0, column=3, padx=(4, 0))
 
-        sub_frame = ctk.CTkFrame(card, fg_color="transparent")
-        sub_frame.grid(row=2, column=2, sticky="ew", padx=(12, 16), pady=(2, 12))
-        sub_frame.grid_columnconfigure(0, weight=1)
-        self.sub_box = ctk.CTkComboBox(sub_frame, values=[], width=130, height=36, corner_radius=8,
-                                       state="readonly", command=self._on_sub)
+        self.sub_frame = ctk.CTkFrame(card, fg_color="transparent")
+        self.sub_frame.grid(row=2, column=2, sticky="ew", padx=(12, 16), pady=(2, 12))
+        self.sub_frame.grid_columnconfigure(0, weight=1)
+        self.sub_box = ctk.CTkComboBox(self.sub_frame, values=[], width=130, height=36,
+                                       corner_radius=8, state="readonly",
+                                       command=self._on_sub)
         self.sub_box.grid(row=0, column=0, sticky="ew")
-        self._plus_button(sub_frame, self._add_subcategory).grid(row=0, column=1, padx=(6, 0))
-        IconButton(sub_frame, "✎", self._edit_subcategory).grid(row=0, column=2, padx=(6, 0))
-        IconButton(sub_frame, "✕", self._delete_subcategory, danger=True).grid(row=0, column=3, padx=(4, 0))
+        manage_txt = t("taxonomy.manage_btn")
+        self.manage_categories_btn = ctk.CTkButton(
+            self.sub_frame, text=manage_txt, width=btn_width(manage_txt, min_w=108),
+            height=36, corner_radius=8, fg_color=theme.CARD_ALT,
+            hover_color=theme.HOVER, text_color=theme.TEXT,
+            command=self._open_manage_categories,
+        )
+        self.manage_categories_btn.grid(row=0, column=1, padx=(8, 0))
 
         # --- Row 2: dynamic amount/quantity section (rebuilt per subcategory kind) ---
         self.dyn = ctk.CTkFrame(card, fg_color="transparent")
@@ -169,13 +173,6 @@ class ExpenseView(HistoryView):
                                        hover_color=theme.HOVER, text_color=theme.TEXT,
                                        command=lambda: self._reset_form(full=True))
         self.clear_btn.grid(row=0, column=1)
-
-    @staticmethod
-    def _plus_button(parent, command) -> ctk.CTkButton:
-        """Create a compact `+` button for inline category/subcategory creation."""
-        return ctk.CTkButton(parent, text="+", width=36, height=36, corner_radius=8,
-                             font=theme.font(18, "bold"), fg_color=theme.ACCENT,
-                             hover_color=theme.ACCENT_HOVER, command=command)
 
     def _build_history(self) -> None:
         super()._build_history(
@@ -239,109 +236,21 @@ class ExpenseView(HistoryView):
         if opt is not None:
             self._show_kind(opt)
 
-    # ---------- Add category / subcategory ----------
-    def _add_category(self) -> None:
-        name = ask_text(self, t("expense.add_cat_prompt"), title=t("expense.add_cat_title"),
-                        confirm_text=t("common.add"), placeholder=t("expense.add_cat_placeholder"))
-        if not name:
-            return
-        res = self.app.expenses.add_category(name)       # add_category skips notify -> reload dropdown directly
-        if notify_result(self, res):
-            self._load_categories(select_id=res.data)
-            self._add_subcategory()                       # immediately prompt for the first subcategory
+    def _open_manage_categories(self) -> None:
+        """Open the modal category/subcategory manager and reload dropdowns if anything changed."""
+        prev_cat = self._selected_category_id()
+        prev_sub = self._opt.get("subcategory_id") if self._opt else None
 
-    def _add_subcategory(self) -> None:
-        cat_id = self._selected_category_id()
-        if cat_id is None:
-            show_message(self, t("expense.select_cat_first_msg"), t("common.warning"), "warning")
-            return
-        choice = ask_new_subcategory(self, self.cat_box.get())
-        if choice is None:
-            return
-        name, price_text = choice
-        res = self.app.expenses.add_subcategory(cat_id, name, price_text)
-        if notify_result(self, res):
-            self._load_subs(cat_id, select_sub_id=res.data)
+        def on_close(changed: bool) -> None:
+            if changed and self.winfo_exists():
+                self._load_categories(select_id=prev_cat, select_sub_id=prev_sub)
 
-    # ---------- Rename / edit / delete taxonomy ----------
-    def _selected_sub_id(self) -> Optional[int]:
-        opt = self._opt
-        if opt is None:
-            show_message(self, t("expense.no_sub_selected_msg"), t("common.warning"), "warning")
-            return None
-        return opt.get("subcategory_id") or (
-            opt.get("items", [{}])[0].get("subcategory_id") if opt.get("items") else None)
-
-    def _rename_category(self) -> None:
-        cat_id = self._selected_category_id()
-        if cat_id is None:
-            return
-        old = self.cat_box.get()
-        new = ask_text(self, t("expense.rename_cat_prompt"),
-                       title=t("expense.rename_cat_title"),
-                       confirm_text=t("common.save"), initial=old)
-        if not new or new == old:
-            return
-        sub_id = self._opt.get("subcategory_id") if self._opt else None
-        if notify_result(self, self.app.expenses.rename_category(cat_id, new)):
-            self._load_categories(select_id=cat_id, select_sub_id=sub_id)
-
-    def _delete_category(self) -> None:
-        cat_id = self._selected_category_id()
-        if cat_id is None:
-            return
-        name = self.cat_box.get()
-        if not ask_confirm(self, t("expense.delete_cat_confirm", name=name),
-                           title=t("expense.delete_cat_title"),
-                           confirm_text=t("common.delete")):
-            return
-        if notify_result(self, self.app.expenses.delete_category(cat_id)):
-            self._load_categories()
-
-    def _edit_subcategory(self) -> None:
-        """Open the edit dialog for the currently selected subcategory."""
-        opt = self._opt
-        if opt is None:
-            show_message(self, t("expense.no_sub_selected_msg"), t("common.warning"), "warning")
-            return
-        cat_id = self._selected_category_id()
-        sid = self._selected_sub_id()
-        if sid is None:
-            return
-        member = opt
-        fixed = member["kind"] == "fixed"
-        prices = [(sid, t("expense.unit_price_label"), member["unit_price"])] if fixed else []
-        properties = {
-            "additional_wallet_id": member.get("additional_wallet_id"),
-            "comment_hint": member.get("comment_hint") or None,
-        }
-        choice = ask_edit_subcategory(
-            self, t("expense.edit_sub_title"), opt["label"],
-            member["label"], prices,
-            properties=properties,
-            wallet_options=[(w["id"], w["name"])
-                            for w in self.app.settings.get_wallets()
-                            if w["can_pay_expenses"]],
-        )
-        if choice is None:
-            return
-        res = self.app.expenses.edit_subcategory(
-            sid, choice["name"], choice["prices"].get(sid), choice.get("properties"))
-        select_id = sid
-        if notify_result(self, res, duration_ms=6500):
-            self._load_subs(cat_id, select_sub_id=select_id)
-
-    def _delete_subcategory(self) -> None:
-        sid = self._selected_sub_id()
-        if sid is None:
-            return
-        label = self.sub_box.get()
-        if not ask_confirm(self, t("expense.delete_sub_confirm", name=label),
-                           title=t("expense.delete_sub_title"),
-                           confirm_text=t("common.delete")):
-            return
-        if notify_result(self, self.app.expenses.delete_subcategory(sid)):
-            self._load_subs(self._selected_category_id())
+        ManageCategoriesDialog(
+            self, self.app,
+            initial_category_id=prev_cat,
+            initial_subcategory_id=prev_sub,
+            on_close=on_close,
+        ).present()
 
     # ==================================================================
     #  Dynamic amount/quantity form section

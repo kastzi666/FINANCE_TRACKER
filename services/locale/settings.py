@@ -16,13 +16,29 @@ STRINGS: dict[str, tuple[str, str]] = {
     "currency.GBP": ("£ Λίρα Αγγλίας", "£ Pound sterling"),
 
     # Wallet presets
-    "preset.standard": ("Κανονικός", "Standard"),
+    "preset.standard": ("Κανονικός λογαριασμός", "Regular account"),
     "preset.tracking_only": (
         "Μόνο παρακολούθηση (εκτός καθαρού)",
         "Tracking only (excluded from net)",
     ),
-    "preset.debt_source": ("Πηγή οφειλής", "Debt source"),
+    "preset.debt_source": ("Πίστωση / πηγή οφειλής", "Credit / debt source"),
     "preset.custom": ("Προσαρμοσμένος", "Custom"),
+    "preset.desc.standard": (
+        "Συμπεριλαμβάνεται στο καθαρό διαθέσιμο· δέχεται έσοδα, πληρώνει έξοδα και αποπληρώνει οφειλές.",
+        "Counts toward net available; receives income, pays expenses, and repays debt.",
+    ),
+    "preset.desc.tracking_only": (
+        "Παρακολουθείται ξεχωριστά αλλά δεν μετρά στο καθαρό διαθέσιμο (π.χ. κουπόνια, αποταμίευση).",
+        "Tracked separately but excluded from net available (e.g. vouchers, savings).",
+    ),
+    "preset.desc.debt_source": (
+        "Τα έξοδα προστίθενται στην οφειλή και αποπληρώνονται από άλλους λογαριασμούς.",
+        "Spending goes into the debt balance and is repaid from other accounts.",
+    ),
+    "preset.desc.custom": (
+        "Προσαρμοσμένος συνδυασμός επιλογών (δείτε «Προχωρημένα» παρακάτω).",
+        "Custom combination of flags (see Advanced below).",
+    ),
 
     # Sections
     "settings.section_general": ("Γενικές ρυθμίσεις", "General settings"),
@@ -53,8 +69,14 @@ STRINGS: dict[str, tuple[str, str]] = {
     "settings.wallet_name": ("Όνομα", "Name"),
     "settings.wallet_name_placeholder": ("Όνομα λογαριασμού", "Account name"),
     "settings.wallet_type": ("Τύπος λογαριασμού", "Account type"),
-    "settings.advanced_collapsed": ("Προχωρημένες επιλογές ▾", "Advanced options ▾"),
-    "settings.advanced_expanded": ("Προχωρημένες επιλογές ▴", "Advanced options ▴"),
+    "settings.advanced_collapsed": (
+        "Προχωρημένα (μεμονωμένα flags) ▾",
+        "Advanced (individual flags) ▾",
+    ),
+    "settings.advanced_expanded": (
+        "Προχωρημένα (μεμονωμένα flags) ▴",
+        "Advanced (individual flags) ▴",
+    ),
     "settings.flag_can_receive_income": ("Δέχεται έσοδα", "Receives income"),
     "settings.flag_can_pay_expenses": ("Χρησιμοποιείται σε έξοδα", "Pays expenses"),
     "settings.flag_can_repay_debt": ("Χρησιμοποιείται σε αποπληρωμές", "Used in repayments"),

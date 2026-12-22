@@ -13,9 +13,9 @@ import customtkinter as ctk
 from services.i18n import t
 from view import theme
 from view.history_view import HistoryView
-from view.widgets import (DateEntry, EuroEntry, IconButton, WalletPicker, ask_confirm,
-                          ask_text, call_with_confirmation, notify_result, show_message,
-                          show_toast)
+from view.widgets import (DateEntry, EuroEntry, ManageSourcesDialog, WalletPicker,
+                          ask_confirm, call_with_confirmation, notify_result,
+                          show_message, show_toast)
 from view.widgets.tooltip import Tooltip
 from view.widgets.utils import btn_width
 
@@ -74,7 +74,7 @@ class IncomeView(HistoryView):
             ctk.CTkLabel(card, text=text, anchor="w", font=theme.font(12),
                          text_color=theme.TEXT_MUTED).grid(row=row, column=col, sticky="w", padx=16)
 
-        # --- Row 1: Date | Source (+ / edit / delete) | Amount ---
+        # --- Row 1: Date | Source + Manage… | Amount ---
         caption(t("common.date"), 0)
         caption(t("income.col_source"), 1)
         caption(t("common.amount"), 2)
@@ -82,18 +82,20 @@ class IncomeView(HistoryView):
         self.date = DateEntry(card)
         self.date.grid(row=2, column=0, sticky="w", padx=16, pady=(2, 12))
 
-        src = ctk.CTkFrame(card, fg_color="transparent")
-        src.grid(row=2, column=1, sticky="ew", padx=16, pady=(2, 12))
-        src.grid_columnconfigure(0, weight=1)
-        self.source_box = ctk.CTkComboBox(src, values=[], width=170, height=36,
+        self.source_frame = ctk.CTkFrame(card, fg_color="transparent")
+        self.source_frame.grid(row=2, column=1, sticky="ew", padx=16, pady=(2, 12))
+        self.source_frame.grid_columnconfigure(0, weight=1)
+        self.source_box = ctk.CTkComboBox(self.source_frame, values=[], width=170, height=36,
                                           corner_radius=8, state="readonly")
         self.source_box.grid(row=0, column=0, sticky="ew")
-        ctk.CTkButton(src, text="+", width=36, height=36, corner_radius=8,
-                      font=theme.font(18, "bold"), fg_color=theme.ACCENT,
-                      hover_color=theme.ACCENT_HOVER,
-                      command=self._add_source).grid(row=0, column=1, padx=(6, 0))
-        IconButton(src, "✎", self._rename_source).grid(row=0, column=2, padx=(6, 0))
-        IconButton(src, "✕", self._delete_source, danger=True).grid(row=0, column=3, padx=(4, 0))
+        manage_txt = t("taxonomy.manage_btn")
+        self.manage_sources_btn = ctk.CTkButton(
+            self.source_frame, text=manage_txt, width=btn_width(manage_txt, min_w=108),
+            height=36, corner_radius=8, fg_color=theme.CARD_ALT,
+            hover_color=theme.HOVER, text_color=theme.TEXT,
+            command=self._open_manage_sources,
+        )
+        self.manage_sources_btn.grid(row=0, column=1, padx=(8, 0))
 
         self.amount = EuroEntry(card)
         self.amount.grid(row=2, column=2, sticky="w", padx=16, pady=(2, 12))
@@ -202,39 +204,19 @@ class IncomeView(HistoryView):
             if not was_edit:
                 self.amount.focus()
 
-    def _add_source(self) -> None:
-        name = ask_text(self, t("income.add_source_prompt"), title=t("income.add_source_title"),
-                        confirm_text=t("common.add"), placeholder=t("income.add_source_placeholder"))
-        if not name:
-            return
-        res = self.app.income.add_source(name)               # add_source skips notify -> reload dropdown directly
-        if notify_result(self, res):
-            self._load_sources(select_id=res.data)
+    def _open_manage_sources(self) -> None:
+        """Open the modal income-source manager and reload the dropdown if anything changed."""
+        prev_src = self._selected_source_id()
 
-    def _rename_source(self) -> None:
-        sid = self._selected_source_id()
-        if sid is None:
-            return
-        old = self.source_box.get()
-        new = ask_text(self, t("income.rename_source_prompt"),
-                       title=t("income.rename_source_title"),
-                       confirm_text=t("common.save"), initial=old)
-        if not new or new == old:
-            return
-        if notify_result(self, self.app.income.rename_source(sid, new)):
-            self._load_sources(select_id=sid)
+        def on_close(changed: bool) -> None:
+            if changed and self.winfo_exists():
+                self._load_sources(select_id=prev_src)
 
-    def _delete_source(self) -> None:
-        sid = self._selected_source_id()
-        if sid is None:
-            return
-        name = self.source_box.get()
-        if not ask_confirm(self, t("income.delete_source_confirm", name=name),
-                           title=t("income.delete_source_title"),
-                           confirm_text=t("common.delete")):
-            return
-        if notify_result(self, self.app.income.delete_source(sid)):
-            self._load_sources()
+        ManageSourcesDialog(
+            self, self.app,
+            initial_source_id=prev_src,
+            on_close=on_close,
+        ).present()
 
     def _reset_form(self, full: bool = True) -> None:
         """Reset form state (`full=True` restores remembered defaults; `full=False` clears only the amount)."""
